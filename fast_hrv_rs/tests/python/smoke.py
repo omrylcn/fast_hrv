@@ -60,6 +60,29 @@ def main():
     assert f.window_report(nn)["metrics"]["mean_hr"]["verdict"] == "valid"
     d = f.smoothness_priors(nn, 500.0)
     assert d.shape == nn.shape and abs(float(d.mean())) < 5.0
+    # live pipeline: same windows for any packet size
+    ecg2 = np.zeros(int(130 * fs))
+    tt = np.arange(len(ecg2)) / fs
+    for b in np.arange(0.5, 129, 0.8):
+        ecg2 += 1000 * np.exp(-(((tt - b) / 0.012) ** 2))
+    runs = []
+    for packet in (32, 1000):
+        live = f.LiveEcg(fs, window_s=60.0, step_s=10.0)
+        peaks, windows = [], []
+        for i in range(0, len(ecg2), packet):
+            out = live.push(ecg2[i:i + packet])
+            peaks.extend(out["peaks"].tolist())
+            windows.extend(out["windows"])
+        out = live.flush()
+        peaks.extend(out["peaks"].tolist())
+        windows.extend(out["windows"])
+        runs.append((peaks, windows))
+    (p1, w1), (p2, w2) = runs
+    assert p1 == p2 and len(p1) > 150, len(p1)
+    assert len(w1) == len(w2) >= 6, (len(w1), len(w2))
+    assert [w["end_s"] for w in w1] == [w["end_s"] for w in w2]
+    assert w1[0]["metrics"]["mean_hr"]["verdict"] == "valid", w1[0]["metrics"]["mean_hr"]
+    assert abs(w1[0]["metrics"]["mean_hr"]["value"] - 75.0) < 0.5
     try:
         f.smoothness_priors(nn, 1e7)
         raise AssertionError("lambda above the limit accepted")

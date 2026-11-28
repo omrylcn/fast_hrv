@@ -56,6 +56,19 @@ pub struct TimeDomain {
     /// very-low-frequency trend (smoothness priors) before computing it; this crate does not, so values
     /// match Kubios only on stationary windows.
     pub stress_index_sqrt: f64,
+    /// MadNN / MedianNN (NeuroKit2 `HRV_MCVNN`), a robust coefficient of variation.
+    pub mcvnn: f64,
+    /// SDANN over 1, 2 and 5 min segments: SD (n − 1) of the segment mean NN (NeuroKit2
+    /// `HRV_SDANN1/2/5`, same segmentation). NaN with fewer than 3 segments (records < 2.5 segments).
+    /// Task Force 1996 defines SDANN on 24 h with 5 min segments; on short records it is a
+    /// within-recording trend measure, not the Holter index.
+    pub sdann1: f64,
+    pub sdann2: f64,
+    pub sdann5: f64,
+    /// SDNNI over 1, 2 and 5 min segments: mean of the per-segment SDNN (NeuroKit2 `HRV_SDNNI1/2/5`).
+    pub sdnni1: f64,
+    pub sdnni2: f64,
+    pub sdnni5: f64,
 }
 
 /// Lineer enterpolasyonlu yüzdelik (NumPy `percentile` varsayılanı ile aynı). `sorted` artan sıralı olmalı.
@@ -196,6 +209,13 @@ pub fn time_domain(rri: &[f64]) -> TimeDomain {
             prc80_nn: nan,
             stress_index: nan,
             stress_index_sqrt: nan,
+            mcvnn: nan,
+            sdann1: nan,
+            sdann2: nan,
+            sdann5: nan,
+            sdnni1: nan,
+            sdnni2: nan,
+            sdnni5: nan,
         };
     }
     let mut sorted = rri.to_vec();
@@ -211,6 +231,10 @@ pub fn time_domain(rri: &[f64]) -> TimeDomain {
     let peak = histogram_peak(&sorted) as f64;
     let tinn_ms = histogram(&sorted, MAX_TINN_BINS).map_or(nan, |(_, h)| tinn(&h));
     let si = stress_index(&sorted);
+    let mad_nn = 1.4826 * percentile_sorted(&abs_dev, 50.0);
+    let (sdann1, sdnni1) = sdann_sdnni(rri, 1.0);
+    let (sdann2, sdnni2) = sdann_sdnni(rri, 2.0);
+    let (sdann5, sdnni5) = sdann_sdnni(rri, 5.0);
 
     TimeDomain {
         mean_nn,
@@ -221,7 +245,7 @@ pub fn time_domain(rri: &[f64]) -> TimeDomain {
         pnn50: compute_pnn50(rri),
         pnn20: compute_pnn20(rri),
         median_nn,
-        mad_nn: 1.4826 * percentile_sorted(&abs_dev, 50.0),
+        mad_nn,
         iqr_nn: percentile_sorted(&sorted, 75.0) - percentile_sorted(&sorted, 25.0),
         min_nn,
         max_nn,
@@ -236,7 +260,64 @@ pub fn time_domain(rri: &[f64]) -> TimeDomain {
         prc80_nn: percentile_sorted(&sorted, 80.0),
         stress_index: si,
         stress_index_sqrt: si.sqrt(),
+        mcvnn: mad_nn / median_nn,
+        sdann1,
+        sdann2,
+        sdann5,
+        sdnni1,
+        sdnni2,
+        sdnni5,
     }
+}
+
+/// Sample SD (n − 1) of the finite values; NaN below 2.
+fn nan_sd(v: &[f64]) -> f64 {
+    let f: Vec<f64> = v.iter().copied().filter(|x| x.is_finite()).collect();
+    if f.len() < 2 {
+        return f64::NAN;
+    }
+    let m = f.iter().sum::<f64>() / f.len() as f64;
+    (f.iter().map(|x| (x - m).powi(2)).sum::<f64>() / (f.len() - 1) as f64).sqrt()
+}
+
+/// SDANN and SDNNI with NeuroKit2's segmentation: segment `i` covers the intervals whose cumulative
+/// time (ms, ending at that interval) lies in `[i·w, (i+1)·w)`; the number of segments is the total
+/// time divided by `w`, rounded half to even (`np.round`); fewer than 3 gives NaN.
+fn sdann_sdnni(rri: &[f64], window_min: f64) -> (f64, f64) {
+    let w = window_min * 60_000.0;
+    let mut cum = Vec::with_capacity(rri.len());
+    let mut acc = 0.0;
+    for &r in rri {
+        acc += r;
+        cum.push(acc);
+    }
+    let n_seg = (acc / w).round_ties_even();
+    if n_seg.is_nan() || n_seg < 3.0 {
+        return (f64::NAN, f64::NAN);
+    }
+    let (mut means, mut sds) = (Vec::new(), Vec::new());
+    for i in 0..n_seg as usize {
+        let start = i as f64 * w;
+        let first = cum.iter().position(|&c| c >= start);
+        let last = cum.iter().rposition(|&c| c < start + w);
+        let seg: &[f64] = match (first, last) {
+            (Some(a), Some(b)) if a <= b => &rri[a..=b],
+            _ => &[],
+        };
+        means.push(if seg.is_empty() {
+            f64::NAN
+        } else {
+            seg.iter().sum::<f64>() / seg.len() as f64
+        });
+        sds.push(nan_sd(seg));
+    }
+    let finite_sds: Vec<f64> = sds.iter().copied().filter(|x| x.is_finite()).collect();
+    let sdnni = if finite_sds.is_empty() {
+        f64::NAN
+    } else {
+        finite_sds.iter().sum::<f64>() / finite_sds.len() as f64
+    };
+    (nan_sd(&means), sdnni)
 }
 
 /// Bin width of the Baevsky stress index histogram (ms).

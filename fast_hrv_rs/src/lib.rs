@@ -31,6 +31,7 @@
 // Index loops are the clearest form for the DSP kernels here (several arrays indexed together).
 #![allow(clippy::needless_range_loop)]
 
+pub mod aggregate;
 pub mod baseline;
 pub mod detect;
 pub mod detrend;
@@ -43,6 +44,7 @@ pub mod frequency;
 pub mod frequency_nk;
 pub mod gaps;
 pub mod hrv;
+pub mod live;
 pub mod metrics;
 pub mod motion;
 pub mod peaks;
@@ -60,6 +62,7 @@ pub mod simd;
 #[cfg(feature = "python")]
 mod python;
 
+pub use aggregate::{Aggregate, aggregate_windows};
 pub use detect::{
     DetectorFilter, DualConfig, DualDetection, ElgendiConfig, Fiducial, FiducialMemory, Polarity,
     RefineConfig, RefinedPeaks, WindowConfig, WindowedDual, ambiguous_morphology, detect_windowed,
@@ -86,6 +89,7 @@ pub use gaps::{
     Gap, RrSegment, fix_peaks_segmented, fix_positions_segmented, rri_with_gaps, split_at_gaps,
 };
 pub use hrv::*;
+pub use live::{LiveConfig, LiveHrv, LiveWindow, live_windows};
 pub use metrics::{METRICS, MetricInfo, metric_info};
 pub use motion::{Activity, MotionConfig, MotionContext, angle_deg, motion_context};
 pub use peaks::{

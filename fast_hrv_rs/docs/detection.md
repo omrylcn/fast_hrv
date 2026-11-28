@@ -96,6 +96,25 @@ is in [`examples/streaming.rs`](../examples/streaming.rs): `cargo run --release 
 with the zero-phase filter shifts peaks by ~8–10 ms; on noisy real recordings 16–26 % of them then no
 longer match the live peaks within 50 ms.
 
+### Live HRV windows
+
+`live::LiveHrv` turns the confirmed peaks into a window report (`WindowReport`, see
+[metrics.md](metrics.md#per-window-report-what-may-be-shown)) every `step_s` over the last `window_s`
+(defaults 60 s / 10 s). Each window is corrected with the Kubios algorithm on its beats plus `context_s`
+(60 s) of earlier beats, never later ones, so a window is final as soon as a beat past its end arrives.
+`live_windows(positions, fs, cfg)` gives the same windows from a complete list, and the whole chain (raw
+ECG → `EcgStreamFilter` → `StreamDetector` → `LiveHrv`) equals the batch computation for any packet
+size (`tests/live.rs`). `reset()` at a gap. About 0.2 ms per window. From Python: `fast_hrv_rs.LiveEcg`.
+
+```rust
+let mut live = fast_hrv::LiveHrv::new(512.0, fast_hrv::LiveConfig::default())?;
+let mut windows = Vec::new();
+live.push(&new_peaks.primary, &mut windows)?;   // after each StreamDetector::push
+for w in &windows {
+    println!("{:.0} s: RMSSD {:?}", w.end / 512.0, w.report.shown("rmssd"));
+}
+```
+
 ## Fiducial point (which point of the QRS is reported)
 
 RR intervals are differences between fiducial points, so a point that jumps within the QRS from beat to

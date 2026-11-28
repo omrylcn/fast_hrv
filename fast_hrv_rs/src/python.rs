@@ -376,6 +376,13 @@ fn py_window_report(
         ));
     }
     let w = crate::window_report_rri(&rr, &flags, respiration_bpm);
+    Ok(window_report_dict(py, &w)?.into())
+}
+
+fn window_report_dict<'py>(
+    py: Python<'py>,
+    w: &crate::WindowReport,
+) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
     let out = pyo3::types::PyDict::new_bound(py);
     out.set_item("duration_s", w.context.duration_s)?;
     out.set_item("n_beats", w.context.n_beats)?;
@@ -398,7 +405,114 @@ fn py_window_report(
         ms.set_item(m.name, d)?;
     }
     out.set_item("metrics", ms)?;
-    Ok(out.into())
+    Ok(out)
+}
+
+/// Live ECG → HRV pipeline: causal filter, streaming R-peak detection and live HRV windows, fed
+/// packet by packet. `push(samples)` returns `{"peaks": array of new R-peak positions (absolute
+/// samples, sub-sample), "windows": [ {"end_s", "n_beats", "n_removed", **window_report} ]}`;
+/// `gap(next_index)` closes the segment when samples were lost (no window spans a gap); `flush()`
+/// ends the recording. Results equal the batch computation for any packet size.
+#[pyclass(name = "LiveEcg")]
+struct PyLiveEcg {
+    fs: f64,
+    filt: crate::ecg::EcgStreamFilter,
+    det: crate::stream::StreamDetector,
+    live: crate::live::LiveHrv,
+    peaks: crate::stream::StreamPeaks,
+}
+
+impl PyLiveEcg {
+    fn drain(&mut self, py: Python<'_>) -> PyResult<PyObject> {
+        let mut windows = Vec::new();
+        self.live
+            .push(&self.peaks.primary, &mut windows)
+            .map_err(value_error)?;
+        let positions: Vec<f64> = self.peaks.primary.iter().map(|p| p.position).collect();
+        // delivered peaks are dropped, so memory stays bounded
+        self.peaks.primary.clear();
+        self.peaks.secondary.clear();
+        let out = pyo3::types::PyDict::new_bound(py);
+        out.set_item("peaks", positions.to_pyarray_bound(py))?;
+        let list = pyo3::types::PyList::empty_bound(py);
+        for w in &windows {
+            let d = window_report_dict(py, &w.report)?;
+            d.set_item("end_s", w.end / self.fs)?;
+            d.set_item("n_beats", w.n_beats)?;
+            d.set_item("n_removed", w.n_removed)?;
+            list.append(d)?;
+        }
+        out.set_item("windows", list)?;
+        Ok(out.into())
+    }
+}
+
+#[pymethods]
+impl PyLiveEcg {
+    #[new]
+    #[pyo3(signature = (sampling_rate, window_s=60.0, step_s=10.0, context_s=60.0, notch_hz=None))]
+    fn new(
+        sampling_rate: f64,
+        window_s: f64,
+        step_s: f64,
+        context_s: f64,
+        notch_hz: Option<f64>,
+    ) -> PyResult<Self> {
+        let mut fcfg = crate::ecg::EcgFilterConfig::default();
+        if let Some(f) = notch_hz {
+            fcfg = fcfg.with_notch(f, 30.0);
+        }
+        let cfg = crate::live::LiveConfig {
+            window_s,
+            step_s,
+            context_s,
+            ..crate::live::LiveConfig::default()
+        };
+        Ok(Self {
+            fs: sampling_rate,
+            filt: crate::ecg::EcgStreamFilter::new(sampling_rate, &fcfg).map_err(value_error)?,
+            det: crate::stream::StreamDetector::new(
+                sampling_rate,
+                0,
+                crate::stream::StreamConfig::default(),
+            )
+            .map_err(value_error)?,
+            live: crate::live::LiveHrv::new(sampling_rate, cfg).map_err(value_error)?,
+            peaks: crate::stream::StreamPeaks::default(),
+        })
+    }
+
+    /// Feed raw ECG samples (any packet size).
+    fn push(&mut self, py: Python<'_>, samples: PyReadonlyArray1<f64>) -> PyResult<PyObject> {
+        let x = samples.as_array().to_vec();
+        let clean = self.filt.process(&x);
+        self.det
+            .push(&clean, &mut self.peaks)
+            .map_err(value_error)?;
+        self.drain(py)
+    }
+
+    /// Samples were lost: the next pushed sample has absolute index `next_index`.
+    fn gap(&mut self, py: Python<'_>, next_index: u64) -> PyResult<PyObject> {
+        self.det
+            .reset_at(next_index, &mut self.peaks)
+            .map_err(value_error)?;
+        self.filt.reset();
+        let out = self.drain(py)?;
+        self.live.reset();
+        Ok(out)
+    }
+
+    /// End of the recording: emits the remaining peaks and windows.
+    fn flush(&mut self, py: Python<'_>) -> PyResult<PyObject> {
+        self.det.flush(&mut self.peaks).map_err(value_error)?;
+        self.drain(py)
+    }
+
+    /// Absolute index of the next sample.
+    fn next_index(&self) -> u64 {
+        self.det.next_index()
+    }
 }
 
 /// Smoothness-priors detrending (Tarvainen 2002): returns `x − trend`. `lam` in (0, 1e6].
@@ -453,6 +567,7 @@ fn fast_hrv_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(py_hrv_with_preset, m)?)?;
     m.add_function(wrap_pyfunction!(py_window_report, m)?)?;
     m.add_function(wrap_pyfunction!(py_smoothness_priors, m)?)?;
+    m.add_class::<PyLiveEcg>()?;
 
     Ok(())
 }

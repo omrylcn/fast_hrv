@@ -21,7 +21,8 @@ NeuroKit2 0.3.0 vs the Rust crate 0.9.1 (Intel i7-9700K). R peaks within 2 sampl
 | **`fast_hrv`** (pure Python, `fast_hrv/`) | NumPy code that is easy to read and change; an optional Numba version | `uv pip install numpy scipy neurokit2` (+ `numba`) |
 
 The Rust crate is where new work happens; its README describes the whole pipeline:
-**[fast_hrv_rs/README.md](fast_hrv_rs/README.md)**.
+**[fast_hrv_rs/README.md](fast_hrv_rs/README.md)**. Comparison with NeuroKit2, Kubios and other HRV
+tools: **[feature matrix](fast_hrv_rs/docs/feature-matrix.md)**.
 
 ## Quick start
 

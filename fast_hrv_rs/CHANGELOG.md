@@ -2,6 +2,27 @@
 
 All notable changes to this crate. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.12] - unreleased
+
+- Time domain: `mcvnn` (MadNN / MedianNN), `sdann1/2/5` and `sdnni1/2/5` with NeuroKit2's segmentation
+  (equal to NeuroKit2 to ≤ 1e-15; the reference fixture gained a 21 min record). Catalogue entries with the
+  Task Force 24 h recommendation; the window report warns below it (`below_recommended_length`).
+- `aggregate_windows`: coverage-weighted median of short-window values (`Aggregate { value, n_used,
+  total_coverage }`).
+- Live HRV windows: `LiveHrv` takes the confirmed peaks of `StreamDetector` and emits a `WindowReport`
+  every `step_s` over the last `window_s` (default 60 s every 10 s). Each window is Kubios-corrected with
+  `context_s` of earlier beats (never later ones), and corrected intervals are flagged. `live_windows`
+  gives the same windows from a complete list of positions. Raw ECG → stream filter → `StreamDetector`
+  → `LiveHrv` equals the batch chain for packets of 1, 32 and 777 samples (`tests/live.rs`). About
+  0.2 ms per window (`examples/live_cost.rs`). A window counts as `window_s` long when its edge beats
+  are within one interval of the edges.
+- Python: `LiveEcg(sampling_rate, window_s, step_s, context_s, notch_hz)` with `push(samples)`,
+  `gap(next_index)`, `flush()`. It returns the new R-peak positions and the finished windows (verdicts
+  and values per metric); the smoke test checks that two packet sizes give identical output.
+- `docs/feature-matrix.md`: fast-hrv next to NeuroKit2, Kubios HRV Scientific, pyHRV, hrv-analysis,
+  systole, RHRV and HeartPy, every other-tool cell verified from its source or documentation, with links.
+- `TimeDomain` gained fields (breaks struct literals without `..`).
+
 ## [0.9.11] - unreleased
 
 - Burg autoregressive spectrum: `burg(x, order)` (coefficients and noise variance, equal to NeuroKit2's
