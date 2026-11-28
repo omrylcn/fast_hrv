@@ -45,7 +45,7 @@ results; invalid inputs never panic. Bands follow the Task Force (1996) definiti
 
 **These per-band minimums are technical lower limits, not recommendations.** Below them a band cannot be
 estimated at all (about 10 cycles of its lowest frequency, Task Force 1996). For interpretable values use
-longer records: LF and LF/HF ≥ 180 s at the very least (the shortest window with validated agreement against
+longer records: LF/HF ≥ 180 s at the very least (the shortest window with validated agreement against
 5 min records, Shaffer et al. 2019/2020), and ≥ 300 s (the Task Force short-term standard) when they are
 reported or compared. LF/HF is not a sympathovagal-balance or stress index (Billman 2013; Quigley et al.
 2024). Raise the limits per application with `FrequencyOptions`, e.g. `min_duration_lf_s: 300.0`.
@@ -70,7 +70,9 @@ result, so a stored value says how it was computed:
 | `KubiosLike` | smoothness priors, λ = 500 (mean level kept) | Welch, 4 Hz cubic spline, 300 s segments |
 | `NeuroKit` | none | `frequency_domain_neurokit` (NeuroKit2 defaults) |
 
-`KubiosLike` follows Kubios' published defaults; it is not checked against Kubios output.
+`KubiosLike` follows Kubios' published defaults; it is not checked against Kubios output. The detrending
+runs on the per-beat RR series, so λ = 500 cuts off at ≈ 0.009–0.011 Hz at 60–75 bpm; the 0.035 Hz usually
+quoted for λ = 500 assumes a 4 Hz series.
 
 ## Per-window report: what may be shown
 
@@ -84,9 +86,10 @@ library and the computed value stays separate from what is displayed:
 | `too_short` | suppressed | window shorter than the metric's `min_s` |
 | `too_many_corrections` | suppressed | corrected / excluded beats above `max_artifact_ratio()` (DFA α1 3 %, others 5 %) |
 | `breathing_in_lf_band` | suppressed (LF/HF, LFnu, HFnu) / warning (LF, HF) | breathing < 9 /min moves the respiratory peak into LF |
-| `breathing_above_hf_band` | warning (HF) | breathing > 24 /min |
+| `breathing_above_hf_band` | warning (HF, LF/HF, LFnu, HFnu) | breathing > 24 /min |
 | `below_strict_length` | warning | shorter than `strict_min_s()` (no validated agreement with 5 min records) |
 | `consecutive_corrections` | warning (beat-to-beat metrics) | two or more corrected beats in a row |
+| `below_recommended_length` | warning (SDNN, CVNN, SDRMSSD, SD2, total power, VLF, HTI, TINN) | shorter than `recommended_s`: these values grow with the window length, so they are not comparable with norms or other lengths |
 
 Output of [`examples/window_report.rs`](../examples/window_report.rs) (60 s, two corrected beats in a row,
 breathing 7 /min):
@@ -95,7 +98,7 @@ breathing 7 /min):
 window 60 s, artifact ratio 2.8 %
 mean_hr     70.79  valid
 rmssd       19.41  warning    consecutive_corrections
-sdnn        31.97  valid
+sdnn        31.97  warning    below_recommended_length
 hf           2.90  warning    below_strict_length, breathing_in_lf_band
 lf_hf         NaN  suppressed not_computed, too_short, breathing_in_lf_band
 sampen       0.18  suppressed too_short

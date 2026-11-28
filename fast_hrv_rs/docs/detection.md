@@ -124,12 +124,14 @@ annotated beats ([`tools/mitdb_timing.py`](../tools/mitdb_timing.py), `--env FID
 
 | Fiducial | median \|RMSSD error\| | mean | worst |
 |---|---|---|---|
-| Extremum | 0.68 % | 13.4 % | 145 % (109, LBBB) |
-| Adaptive | 0.42 % | 3.6 % | 34 % (119) |
-| Centroid everywhere | 0.60 % | 4.1 % | 46 % (119) |
+| Extremum | 0.54 % | 13.4 % | 145 % (109, LBBB) |
+| Adaptive | 0.40 % | 3.6 % | 34 % (119) |
+| Centroid everywhere | 0.56 % | 4.1 % | 46 % (119) |
 
 The adaptive point is at most 0.75 points worse than the extremum on records with narrow QRS. Records 119
 and 105 do not change: their error comes from frequent ventricular ectopy and noise, not from the fiducial.
-All live peaks are about 11–14 ms late through the causal filter (constant, so RR is unaffected); the
-centroid adds up to ~15 ms on wide complexes, also constant. `Fiducial::Extremum` stays the default; switching
+Live peaks on records with a normal QRS are about 8–14 ms late through the causal filter (constant per
+record, so RR is unaffected). The centroid lies up to ~17 ms after the extremum on wide complexes (109). That
+offset is constant while one method is used; where the adaptive decision switches (start of a segment, a
+change of QRS shape), the one RR interval across the switch steps by it. `Fiducial::Extremum` stays the default; switching
 the default is a separate decision.

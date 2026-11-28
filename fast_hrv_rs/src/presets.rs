@@ -9,7 +9,7 @@
 //! | Preset | Detrending | Frequency domain | Reference |
 //! |---|---|---|---|
 //! | [`Preset::TaskForce`] (default) | none | 4 Hz cubic spline, Welch 64 s, exact band integration | Task Force 1996 |
-//! | [`Preset::KubiosLike`] | smoothness priors, λ = 500 | 4 Hz cubic spline, Welch 300 s | Kubios HRV defaults as published; λ not checked against a Kubios export |
+//! | [`Preset::KubiosLike`] | smoothness priors, λ = 500 | 4 Hz cubic spline, Welch 300 s | Kubios HRV defaults as published; not checked against a Kubios export (see [`Preset::KubiosLike`]) |
 //! | [`Preset::NeuroKit`] | none | `nk.hrv_frequency` defaults ([`crate::frequency_domain_neurokit`]) | NeuroKit2 |
 //!
 //! Time-domain and nonlinear metrics are computed on the (detrended, where the preset says so) RR
@@ -29,8 +29,15 @@ pub enum Preset {
     #[default]
     TaskForce,
     /// Kubios HRV's published defaults: smoothness-priors detrending (λ = 500), Welch 300 s.
+    ///
+    /// The detrending runs on the per-beat RR series. Its cut-off therefore depends on the heart
+    /// rate: λ = 500 gives ≈ 0.009 Hz at 60 bpm and ≈ 0.011 Hz at 75 bpm
+    /// ([`crate::detrend::smoothness_priors_cutoff_hz`] with fs = beats per second), whereas the
+    /// 0.035 Hz usually quoted for λ = 500 assumes a 4 Hz series. Whether this matches Kubios exactly
+    /// has not been checked against a Kubios export; treat values as Kubios-like, not Kubios.
     KubiosLike,
     /// NeuroKit2 `hrv()` defaults (frequency domain as `nk.hrv_frequency`).
+    #[cfg_attr(feature = "serde", serde(rename = "neurokit"))]
     NeuroKit,
 }
 

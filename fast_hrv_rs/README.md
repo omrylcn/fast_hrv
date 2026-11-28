@@ -10,7 +10,7 @@ same.
 </picture>
 
 <sub>Cleaning, R peaks, Kubios correction and all HRV metrics on a 512 Hz synthetic ECG, one thread,
-NeuroKit2 0.3.0 vs fast-hrv 0.9.1, Intel i7-9700K. Same R peaks, RMSSD/SDNN/SampEn equal to &lt; 1e-14.
+NeuroKit2 0.3.0 vs fast-hrv 0.9.1, Intel i7-9700K. R peaks within 2 samples, RMSSD/SDNN/SampEn equal to &lt; 1e-14.
 Reproduce with `tools/neurokit_benchmark.py`.</sub>
 
 ## What it does
@@ -88,7 +88,7 @@ many beats may have been corrected, or slow breathing may have moved the respira
 window 60 s, artifact ratio 2.8 %
 mean_hr     70.79  valid
 rmssd       19.41  warning    consecutive_corrections
-sdnn        31.97  valid
+sdnn        31.97  warning    below_recommended_length
 hf           2.90  warning    below_strict_length, breathing_in_lf_band
 lf_hf         NaN  suppressed not_computed, too_short, breathing_in_lf_band
 sampen       0.18  suppressed too_short
@@ -105,13 +105,13 @@ the values.
   metrics are identical to ≤ 3.3e-14 relative; `frequency_domain_neurokit` reproduces `nk.hrv_frequency` LF/HF
   to ≤ 3e-13. The default frequency method follows Task Force / Kubios practice and differs from NeuroKit2 by
   a few percent. Full table: [accuracy.md](docs/accuracy.md).
-- **On annotated real ECG** (MIT-BIH Arrhythmia, 18 records, live path): median RMSSD error 0.7 % against
-  the annotated beats with the default fiducial, 0.4 % with `Fiducial::ADAPTIVE`, which fixes the large
+- **On annotated real ECG** (MIT-BIH Arrhythmia, 18 records, live path): median RMSSD error 0.5 % against
+  the annotated beats with the default fiducial, 0.4 % with `Fiducial::ADAPTIVE` (mean 13 % → 3.6 %), which fixes the large
   errors on bundle branch blocks ([detection.md](docs/detection.md#fiducial-point-which-point-of-the-qrs-is-reported)).
 - **Not claimed:** agreement with a reference device (chest strap, Holter) in the field. Matching NeuroKit2
   shows the methods are implemented as specified, not that a wearable recording is measured correctly.
 
-`cargo test --release` runs 215 tests, including the NeuroKit2 and SciPy parity checks and stream = batch
+`cargo test --release` runs the full suite (over 200 tests), including the NeuroKit2 and SciPy parity checks and stream = batch
 equivalence for any packet size.
 
 ## Python

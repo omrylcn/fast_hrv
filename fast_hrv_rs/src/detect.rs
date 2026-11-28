@@ -424,15 +424,19 @@ pub struct RefineConfig {
     /// QRS (bundle branch blocks), but was worse on some noisy records; see `tools/mitdb_timing.py`.
     pub smoothing_hz: Option<f64>,
     /// Which point of the QRS is reported. Default [`Fiducial::Extremum`] (the refined extremum).
-    /// Windowed and streaming detection only; a single [`refine_peaks`] call ignores it.
+    /// Windowed and streaming detection only; a single [`refine_peaks`] call ignores it (but
+    /// validates it). Missing in older serialised configs: defaults to `Extremum`.
+    #[cfg_attr(feature = "serde", serde(default))]
     pub fiducial: Fiducial,
 }
 
 /// Fiducial point of each beat (see [`RefineConfig::fiducial`]).
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "snake_case"))]
 pub enum Fiducial {
     /// The refined extremum (R peak, or the deepest point when the polarity is negative).
+    #[default]
     Extremum,
     /// The energy centroid of the QRS: `Σ t·x²(t) / Σ x²(t)` (median-removed) over ±`half_window_s`
     /// around the extremum, re-centred once. Stable on wide or notched complexes (bundle branch
@@ -442,10 +446,12 @@ pub enum Fiducial {
     /// `ratio` × the largest, ≥ 20 ms apart, within ±80 ms), the extremum otherwise. The decision is
     /// the majority of the last `memory_windows` windows of the segment, so the point does not jump
     /// between methods from window to window. On 18 MIT-BIH records (`tools/mitdb_timing.py`, live
-    /// path, [`Fiducial::ADAPTIVE`]): median |RMSSD error| 0.68 % → 0.42 %, mean 13.4 % → 3.6 %
+    /// path, [`Fiducial::ADAPTIVE`]): median |RMSSD error| 0.54 % → 0.40 %, mean 13.4 % → 3.6 %
     /// (109, LBBB: +145 % → +0.5 %; 118, RBBB: F1 at ±50 ms 81 % → 100 %), at most 0.75 points worse
-    /// on the others. The centroid adds a constant delay of up to ~15 ms on wide complexes, which
-    /// cancels in RR intervals. Frequent ectopy (119: +34 %) is not a fiducial problem.
+    /// on the others. The centroid lies up to ~17 ms after the extremum on wide complexes; within one
+    /// method that offset is constant and cancels in RR, but where the decision switches (start of a
+    /// segment, a change of QRS shape) one RR interval steps by it. Frequent ectopy (119: +34 %) is
+    /// not a fiducial problem.
     Adaptive {
         ratio: f64,
         memory_windows: usize,
@@ -454,6 +460,33 @@ pub enum Fiducial {
 }
 
 impl Fiducial {
+    /// `half_window_s` finite and in (0, 1] s, `ratio` in (0, 1], `memory_windows` ≥ 1.
+    pub fn validate(&self) -> Result<(), HrvError> {
+        let half_ok = |h: f64| h.is_finite() && h > 0.0 && h <= 1.0;
+        match *self {
+            Fiducial::Extremum => Ok(()),
+            Fiducial::Centroid { half_window_s } if !half_ok(half_window_s) => {
+                Err(HrvError::InvalidParameter("fiducial.half_window_s"))
+            }
+            Fiducial::Centroid { .. } => Ok(()),
+            Fiducial::Adaptive {
+                ratio,
+                memory_windows,
+                half_window_s,
+            } => {
+                if !half_ok(half_window_s) {
+                    Err(HrvError::InvalidParameter("fiducial.half_window_s"))
+                } else if !(ratio.is_finite() && ratio > 0.0 && ratio <= 1.0) {
+                    Err(HrvError::InvalidParameter("fiducial.ratio"))
+                } else if memory_windows == 0 {
+                    Err(HrvError::InvalidParameter("fiducial.memory_windows"))
+                } else {
+                    Ok(())
+                }
+            }
+        }
+    }
+
     /// [`Fiducial::Adaptive`] with the measured defaults (0.4, 6 windows, ±80 ms).
     pub const ADAPTIVE: Fiducial = Fiducial::Adaptive {
         ratio: 0.4,
@@ -478,7 +511,8 @@ impl Default for RefineConfig {
 #[derive(Debug, Clone, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize))]
 pub struct RefinedPeaks {
-    /// Sample index of the extremum of each peak (strictly increasing).
+    /// Sample index of each peak (strictly increasing): the extremum, or the rounded fiducial point
+    /// after [`FiducialMemory::apply`] with a centroid.
     pub indices: Vec<usize>,
     /// Sub-sample peak position in samples (`index + δ`, `|δ| ≤ 0.5`); equal to `indices` when
     /// interpolation is off. Same length as `indices`.
@@ -565,6 +599,7 @@ pub fn refine_peaks(
     if !(cfg.half_window_s.is_finite() && cfg.half_window_s >= 0.0) {
         return Err(HrvError::InvalidParameter("half_window_s"));
     }
+    cfg.fiducial.validate()?;
     check_finite(signal)?;
     let smoothed;
     let signal = match cfg.smoothing_hz {
@@ -732,7 +767,7 @@ pub fn energy_centroids(
     let n = signal.len();
     let w = (half_window_s * fs).round().max(1.0) as usize;
     let once = |c: usize| -> Option<f64> {
-        let (lo, hi) = (c.saturating_sub(w), (c + w).min(n));
+        let (lo, hi) = (c.saturating_sub(w), c.saturating_add(w).min(n));
         if hi <= lo + 2 {
             return None;
         }
@@ -764,7 +799,7 @@ pub fn energy_centroids(
 
 /// Whether the median beat around `positions` is ambiguous: two or more local extremes of at least
 /// `ratio` × the largest absolute value, ≥ 20 ms apart, within ±80 ms (after a zero-phase 25 Hz
-/// low-pass of the median beat). `None` with fewer than 3 complete beats.
+/// low-pass of the median beat). `None` with fewer than 3 complete beats, fs below 25 Hz or an invalid `ratio`.
 pub fn ambiguous_morphology(
     signal: &[f64],
     fs: f64,
@@ -772,12 +807,15 @@ pub fn ambiguous_morphology(
     ratio: f64,
 ) -> Option<bool> {
     let w = (0.08 * fs).round() as usize;
+    if w < 2 || !(ratio.is_finite() && ratio > 0.0) {
+        return None;
+    }
     let n = signal.len();
     let beats: Vec<Vec<f64>> = positions
         .iter()
         .filter_map(|&p| {
             let c = p.round() as isize;
-            if c - (w as isize) < 0 || c as usize + w >= n {
+            if c - (w as isize) < 0 || (c as usize).saturating_add(w) >= n {
                 return None;
             }
             let seg = &signal[c as usize - w..c as usize + w];

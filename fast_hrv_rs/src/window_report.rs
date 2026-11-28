@@ -11,8 +11,9 @@
 //! | `too_short` | suppressed | window shorter than the metric's `min_s` |
 //! | `too_many_corrections` | suppressed | share of corrected / excluded beats above `max_artifact_ratio()` |
 //! | `breathing_in_lf_band` | suppressed (LF/HF, LFnu, HFnu) / warning (LF, HF) | breathing < 9 /min (0.15 Hz): the respiratory peak moves into LF |
-//! | `breathing_above_hf_band` | warning (HF) | breathing > 24 /min (0.4 Hz): part of the respiratory power leaves HF |
+//! | `breathing_above_hf_band` | warning (HF family, LF/HF, LFnu, HFnu) | breathing > 24 /min (0.4 Hz): part of the respiratory power leaves HF |
 //! | `below_strict_length` | warning | between `min_s` and `strict_min_s()` (no validated agreement with 5 min) |
+//! | `below_recommended_length` | warning (length-dependent: SDNN, CVNN, SDRMSSD, SD2, total power, VLF, HTI, TINN) | shorter than `recommended_s`: the value depends on the window length and is not comparable with norms or other lengths |
 //! | `consecutive_corrections` | warning (beat-to-beat metrics) | two or more corrected beats in a row |
 //!
 //! Sources: metric lengths and artifact limits in [`crate::metrics`]; respiration bands after
@@ -118,6 +119,20 @@ const BEAT_TO_BEAT: &[&str] = &[
 ];
 /// Ratios whose meaning breaks when breathing is in LF.
 const LF_HF_RATIOS: &[&str] = &["lf_hf", "lfnu", "hfnu"];
+
+/// Metrics whose value grows with the recording length (more slow variation is included), so values
+/// from windows shorter than the recommended length are not comparable with the usual norms or with
+/// other lengths (Task Force 1996; Shaffer & Ginsberg 2017).
+const LENGTH_DEPENDENT: &[&str] = &[
+    "sdnn",
+    "cvnn",
+    "sdrmssd",
+    "sd2",
+    "total_power",
+    "vlf",
+    "hti",
+    "tinn",
+];
 const LF_FAMILY: &[&str] = &["lf", "lf_peak"];
 const HF_FAMILY: &[&str] = &["hf", "lnhf", "hf_peak"];
 
@@ -136,6 +151,12 @@ fn decide(info: &MetricInfo, value: f64, ctx: &WindowContext) -> MetricVerdict {
         raise(Verdict::Suppressed, "too_short", &mut reasons);
     } else if ctx.duration_s < info.strict_min_s() {
         raise(Verdict::Warning, "below_strict_length", &mut reasons);
+    }
+    if ctx.duration_s >= info.min_s
+        && ctx.duration_s < info.recommended_s
+        && LENGTH_DEPENDENT.contains(&name)
+    {
+        raise(Verdict::Warning, "below_recommended_length", &mut reasons);
     }
     if ctx.artifact_ratio() > info.max_artifact_ratio() {
         raise(Verdict::Suppressed, "too_many_corrections", &mut reasons);
