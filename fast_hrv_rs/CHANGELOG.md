@@ -2,6 +2,17 @@
 
 All notable changes to this crate. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.14] - unreleased
+
+- **Default change:** `RefineConfig::rescue_ratio` (default `Some(0.2)`, `RESCUE_RATIO`). A refined peak below
+  0.2 × the window's median peak value is moved to the dominant extremum within ±150 ms, if that reaches the
+  threshold and stays ≥ 200 ms from its neighbours. This catches detections on a P wave or the QRS onset
+  (MIT-BIH 119: 12 normal beats 117–157 ms early at ~2 % of the R amplitude). 18 MIT-BIH records: no
+  record worse, seven better; median |RMSSD error| 0.54 % → 0.34 %, mean 13.4 % → 1.6 %, worst 145 % →
+  11.8 % (119: +34 % → −0.4 %, 109: +145 % → +0.4 %). `None` restores the old behaviour. Stream = batch
+  is kept, and the de-dup bound accounts for the shift.
+- MIT-BIH figure and table updated (0.9.13 vs 0.9.14 default); `examples/peak_timing.rs` reads `RESCUE`.
+
 ## [0.9.13] - unreleased
 
 - Asymmetry: slope index and area index (Yan 2017; NeuroKit2 `HRV_SI` / `HRV_AI`), SD2d/a, C2d/a, SDNNd/a,
