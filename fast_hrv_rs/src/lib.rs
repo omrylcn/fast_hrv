@@ -33,6 +33,7 @@
 
 pub mod aggregate;
 pub mod baseline;
+pub mod concordance;
 pub mod detect;
 pub mod detrend;
 pub mod ecg;
@@ -63,6 +64,7 @@ pub mod simd;
 mod python;
 
 pub use aggregate::{Aggregate, aggregate_windows};
+pub use concordance::{Concordance, MetricConcordance, concordance};
 pub use detect::{
     DetectorFilter, DualConfig, DualDetection, ElgendiConfig, Fiducial, FiducialMemory, Polarity,
     RefineConfig, RefinedPeaks, WindowConfig, WindowedDual, ambiguous_morphology, detect_windowed,
@@ -111,7 +113,8 @@ pub use stream::{
     peak_positions,
 };
 pub use time_domain::{
-    MaskedTimeDomain, TimeDomain, masked_differences, rmssd_masked, time_domain, time_domain_masked,
+    MaskedTimeDomain, TimeDomain, duration_weighted_mean_nn, hr_normalised, ln_rmssd_to_mean_nn,
+    masked_differences, rmssd_masked, time_domain, time_domain_masked,
 };
 pub use window_report::{
     MetricVerdict, Verdict, WindowContext, WindowReport, window_report, window_report_rri,

@@ -320,6 +320,65 @@ fn sdann_sdnni(rri: &[f64], window_min: f64) -> (f64, f64) {
     (nan_sd(&means), sdnni)
 }
 
+// =============================================================================
+// Heart-rate dependence helpers
+// =============================================================================
+//
+// HRV values depend on the mean heart rate partly for mathematical reasons: the same variability of
+// the sinus node gives larger RR fluctuations at slower rates. Comparisons across different heart
+// rates (rest vs work, morning vs evening) should report the uncorrected and a corrected value side
+// by side (de Geus et al. 2019). Dividing by a power of the mean RR improved test–retest reliability
+// in Gąsior et al. 2016, but the exponent depends on the metric and the population, so it is a
+// required argument here, never a constant. CVSD (RMSSD / MeanNN) and CVNN (SDNN / MeanNN) are the
+// k = 1 case, de Geus' "coefficient of variation" form.
+
+/// `value / (mean_nn_ms / 1000)^k`: an HRV value normalised by the mean RR (in s) to the power `k`
+/// (Gąsior et al. 2016; k is metric- and population-specific). NaN for non-positive or non-finite
+/// inputs.
+pub fn hr_normalised(value: f64, mean_nn_ms: f64, k: f64) -> f64 {
+    if !(value.is_finite() && mean_nn_ms.is_finite() && mean_nn_ms > 0.0 && k.is_finite()) {
+        return f64::NAN;
+    }
+    value / (mean_nn_ms / 1000.0).powf(k)
+}
+
+/// lnRMSSD / MeanNN (ln(ms) per ms) of the intervals: a falling ratio at a low heart rate is used as a
+/// sign of parasympathetic saturation, where lnRMSSD stops rising with MeanNN (Plews et al. 2012).
+/// NaN below 3 intervals.
+pub fn ln_rmssd_to_mean_nn(rri: &[f64]) -> f64 {
+    let t = time_domain(rri);
+    t.ln_rmssd / t.mean_nn
+}
+
+/// Duration-weighted mean heart period `Σ RR² / Σ RR` (ms): the RR interval in effect at a random point
+/// in time, rather than the mean over beats (long intervals weigh more). NaN for an empty or invalid
+/// series.
+pub fn duration_weighted_mean_nn(rri: &[f64]) -> f64 {
+    if rri.is_empty() || rri.iter().any(|r| !(r.is_finite() && *r > 0.0)) {
+        return f64::NAN;
+    }
+    rri.iter().map(|r| r * r).sum::<f64>() / rri.iter().sum::<f64>()
+}
+
+#[cfg(test)]
+mod hr_dependence_tests {
+    use super::*;
+
+    #[test]
+    fn helpers() {
+        assert_eq!(hr_normalised(40.0, 800.0, 1.0), 50.0);
+        assert!((hr_normalised(40.0, 1000.0, 2.7) - 40.0).abs() < 1e-12);
+        assert!(hr_normalised(40.0, 0.0, 1.0).is_nan());
+        // 3 × 600 ms and 1 × 1200 ms: beat mean 750, time-weighted (3·360000 + 1440000) / 3000 = 840
+        assert!((duration_weighted_mean_nn(&[600.0, 600.0, 600.0, 1200.0]) - 840.0).abs() < 1e-9);
+        let rri = [800.0, 820.0, 790.0, 810.0, 805.0];
+        let t = time_domain(&rri);
+        assert!((ln_rmssd_to_mean_nn(&rri) - t.rmssd.ln() / t.mean_nn).abs() < 1e-15);
+        // CVSD is the k = 1 form of RMSSD
+        assert!((hr_normalised(t.rmssd, t.mean_nn, 1.0) / 1000.0 - t.cvsd).abs() < 1e-15);
+    }
+}
+
 /// Bin width of the Baevsky stress index histogram (ms).
 pub const STRESS_INDEX_BIN_MS: f64 = 50.0;
 

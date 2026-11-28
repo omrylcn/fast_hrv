@@ -2,6 +2,14 @@
 
 All notable changes to this crate. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.15] - unreleased
+
+- `concordance(positions, fs, &ExclusionParams)`: Kubios correction vs the exclusion mode on the same beats.
+  Gives both values and the relative difference for MeanNN, SDNN, RMSSD, SDSD, pNN50 and MeanHR, plus
+  `max_rel_diff` and the counts of changed / removed beats and excluded intervals.
+- Heart-rate dependence helpers: `hr_normalised(value, mean_nn_ms, k)` (Gąsior 2016; `k` required),
+  `ln_rmssd_to_mean_nn` (Plews' saturation ratio), `duration_weighted_mean_nn`.
+
 ## [0.9.14] - unreleased
 
 - **Default change:** `RefineConfig::rescue_ratio` (default `Some(0.2)`, `RESCUE_RATIO`). A refined peak below
