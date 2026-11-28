@@ -7,7 +7,7 @@
 //!
 //! Arrays may be non-contiguous (they are copied); negative peak indices raise `ValueError`.
 
-use numpy::{PyArray1, PyReadonlyArray1, ToPyArray};
+use numpy::{PyArray1, PyReadonlyArray1, PyReadonlyArray2, ToPyArray};
 use pyo3::prelude::*;
 
 /// Two NumPy float arrays returned together.
@@ -526,6 +526,232 @@ fn py_smoothness_priors<'py>(
 }
 
 // =============================================================================
+// Exclusion mode, concordance, baseline statistics, motion context
+// =============================================================================
+
+fn masked_time_dict<'py>(
+    py: Python<'py>,
+    t: &crate::time_domain::MaskedTimeDomain,
+) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+    let d = pyo3::types::PyDict::new(py);
+    for (k, v) in [
+        ("mean_nn", t.time.mean_nn),
+        ("sdnn", t.time.sdnn),
+        ("rmssd", t.time.rmssd),
+        ("ln_rmssd", t.time.ln_rmssd),
+        ("sdsd", t.time.sdsd),
+        ("pnn50", t.time.pnn50),
+        ("pnn20", t.time.pnn20),
+        ("mean_hr", t.time.mean_hr),
+    ] {
+        d.set_item(k, v)?;
+    }
+    d.set_item("n_nn", t.n_nn)?;
+    d.set_item("n_pairs", t.n_pairs)?;
+    Ok(d)
+}
+
+/// Exclusion mode on R-peak positions (samples, sub-sample allowed): ectopic and suspect beats are
+/// classified, never moved; the intervals around them are marked invalid. Returns `{"nn_ms",
+/// "nn_valid", "time" (time domain from valid NN / adjacent valid pairs), "kept_count",
+/// "kept_share", "artifact_ratio", "ectopy_ratio"}`. `alpha` is the Kubios threshold factor;
+/// `physiological_rr_s=(lo, hi)` additionally splits at implausible intervals.
+#[pyfunction]
+#[pyo3(name = "exclusion", signature = (positions, sampling_rate, alpha=None, physiological_rr_s=None))]
+fn py_exclusion(
+    py: Python<'_>,
+    positions: PyReadonlyArray1<f64>,
+    sampling_rate: f64,
+    alpha: Option<f64>,
+    physiological_rr_s: Option<(f64, f64)>,
+) -> PyResult<Py<PyAny>> {
+    let pos = positions.as_array().to_vec();
+    let mut params = crate::ExclusionParams::default();
+    if let Some(a) = alpha {
+        params.kubios.alpha = a;
+    }
+    params.physiological_rr_s = physiological_rr_s;
+    let out = crate::classify_beats(&pos, sampling_rate, &params, None).map_err(value_error)?;
+    let d = pyo3::types::PyDict::new(py);
+    d.set_item("nn_ms", out.nn_ms().to_pyarray(py))?;
+    d.set_item("nn_valid", out.nn_valid.to_pyarray(py))?;
+    d.set_item("time", masked_time_dict(py, &out.time_domain())?)?;
+    d.set_item("kept_count", out.kept_count())?;
+    d.set_item("kept_share", out.kept_share())?;
+    d.set_item("artifact_ratio", out.artifact_ratio())?;
+    d.set_item("ectopy_ratio", out.ectopy_ratio())?;
+    Ok(d.into())
+}
+
+/// Kubios correction vs exclusion on the same R-peak positions: `{"metrics": {name: {"corrected",
+/// "excluded", "rel_diff"}}, "max_rel_diff", "n_changed", "n_removed", "n_excluded_nn"}`.
+#[pyfunction]
+#[pyo3(name = "concordance")]
+fn py_concordance(
+    py: Python<'_>,
+    positions: PyReadonlyArray1<f64>,
+    sampling_rate: f64,
+) -> PyResult<Py<PyAny>> {
+    let pos = positions.as_array().to_vec();
+    let c = crate::concordance(&pos, sampling_rate, &crate::ExclusionParams::default())
+        .map_err(value_error)?;
+    let d = pyo3::types::PyDict::new(py);
+    let ms = pyo3::types::PyDict::new(py);
+    for m in &c.metrics {
+        let e = pyo3::types::PyDict::new(py);
+        e.set_item("corrected", m.corrected)?;
+        e.set_item("excluded", m.excluded)?;
+        e.set_item("rel_diff", m.rel_diff)?;
+        ms.set_item(m.name, e)?;
+    }
+    d.set_item("metrics", ms)?;
+    d.set_item("max_rel_diff", c.max_rel_diff)?;
+    d.set_item("n_changed", c.n_changed)?;
+    d.set_item("n_removed", c.n_removed)?;
+    d.set_item("n_excluded_nn", c.n_excluded_nn)?;
+    Ok(d.into())
+}
+
+/// Robust z of `x` against `reference`: `(x − median) / (1.4826 · MAD)`.
+#[pyfunction]
+#[pyo3(name = "robust_z")]
+fn py_robust_z(x: f64, reference: PyReadonlyArray1<f64>) -> f64 {
+    let r = reference.as_array().to_vec();
+    crate::baseline::robust_z(x, &r)
+}
+
+/// Rolling statistic over calendar days (`stat`: "mean", "median" or "cv"); `days` are integer day
+/// indices, non-decreasing.
+#[pyfunction]
+#[pyo3(name = "rolling")]
+fn py_rolling<'py>(
+    py: Python<'py>,
+    days: PyReadonlyArray1<i64>,
+    values: PyReadonlyArray1<f64>,
+    window_days: u32,
+    min_periods: usize,
+    stat: &str,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let stat = match stat {
+        "mean" => crate::baseline::Rolling::Mean,
+        "median" => crate::baseline::Rolling::Median,
+        "cv" => crate::baseline::Rolling::Cv,
+        other => {
+            return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                "unknown stat {other:?} (mean, median, cv)"
+            )));
+        }
+    };
+    let d = days.as_array().to_vec();
+    let v = values.as_array().to_vec();
+    let out =
+        crate::baseline::rolling(&d, &v, window_days, min_periods, stat).map_err(value_error)?;
+    Ok(out.to_pyarray(py))
+}
+
+/// Smallest worthwhile change of `reference`: `method="sd"` → k × SD, `method="percent"` → k % of
+/// the mean. Returns `(swc, low, mean, high)` with the normal band `mean ± swc`.
+#[pyfunction]
+#[pyo3(name = "swc")]
+fn py_swc(
+    reference: PyReadonlyArray1<f64>,
+    method: &str,
+    k: f64,
+) -> PyResult<(f64, f64, f64, f64)> {
+    let m = match method {
+        "sd" => crate::baseline::Swc::SdFraction(k),
+        "percent" => crate::baseline::Swc::FixedPercent(k),
+        other => {
+            return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                "unknown method {other:?} (sd, percent)"
+            )));
+        }
+    };
+    let r = reference.as_array().to_vec();
+    let (lo, mean, hi) = crate::baseline::normal_band(&r, m);
+    Ok((crate::baseline::swc(&r, m), lo, mean, hi))
+}
+
+/// Exponentially weighted moving average, `lam` in (0, 1].
+#[pyfunction]
+#[pyo3(name = "ewma")]
+fn py_ewma<'py>(
+    py: Python<'py>,
+    x: PyReadonlyArray1<f64>,
+    lam: f64,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let v = x.as_array().to_vec();
+    Ok(crate::baseline::ewma(&v, lam)
+        .map_err(value_error)?
+        .to_pyarray(py))
+}
+
+/// Two-sided CUSUM on standardised values: `{"upper", "lower", "alarms": [(index, "up"|"down")]}`.
+#[pyfunction]
+#[pyo3(name = "cusum")]
+fn py_cusum(py: Python<'_>, z: PyReadonlyArray1<f64>, k: f64, h: f64) -> PyResult<Py<PyAny>> {
+    let v = z.as_array().to_vec();
+    let c = crate::baseline::cusum(&v, k, h).map_err(value_error)?;
+    let d = pyo3::types::PyDict::new(py);
+    d.set_item("upper", c.upper.to_pyarray(py))?;
+    d.set_item("lower", c.lower.to_pyarray(py))?;
+    let alarms: Vec<(usize, &str)> = c
+        .alarms
+        .iter()
+        .map(|(i, dir)| {
+            (
+                *i,
+                match dir {
+                    crate::baseline::Direction::Up => "up",
+                    crate::baseline::Direction::Down => "down",
+                },
+            )
+        })
+        .collect();
+    d.set_item("alarms", alarms)?;
+    Ok(d.into())
+}
+
+/// Accelerometer context of a window: `xyz` is an (n, 3) array in g; `reference` an optional gravity
+/// vector recorded in a known posture. Returns magnitude statistics, ENMO, activity class
+/// ("rest" / "light" / "active" / "unknown"), gravity direction, tilt and posture change.
+#[pyfunction]
+#[pyo3(name = "motion_context", signature = (xyz, reference=None))]
+fn py_motion_context(
+    py: Python<'_>,
+    xyz: PyReadonlyArray2<f64>,
+    reference: Option<[f64; 3]>,
+) -> PyResult<Py<PyAny>> {
+    let a = xyz.as_array();
+    if a.ncols() != 3 {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "xyz must have shape (n, 3)",
+        ));
+    }
+    let rows: Vec<[f64; 3]> = a.rows().into_iter().map(|r| [r[0], r[1], r[2]]).collect();
+    let m = crate::motion_context(&rows, reference, &crate::MotionConfig::default());
+    let d = pyo3::types::PyDict::new(py);
+    d.set_item("n_samples", m.n_samples)?;
+    d.set_item("magnitude_mean_g", m.magnitude_mean_g)?;
+    d.set_item("magnitude_sd_g", m.magnitude_sd_g)?;
+    d.set_item("enmo_mean_g", m.enmo_mean_g)?;
+    d.set_item(
+        "activity",
+        match m.activity {
+            crate::Activity::Rest => "rest",
+            crate::Activity::Light => "light",
+            crate::Activity::Active => "active",
+            crate::Activity::Unknown => "unknown",
+        },
+    )?;
+    d.set_item("gravity", m.gravity.to_vec())?;
+    d.set_item("tilt_deg", m.tilt_deg)?;
+    d.set_item("posture_shift_deg", m.posture_shift_deg)?;
+    d.set_item("posture_change", m.posture_change)?;
+    Ok(d.into())
+}
+
+// =============================================================================
 // Module Definition
 // =============================================================================
 
@@ -565,6 +791,14 @@ fn fast_hrv_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(py_window_report, m)?)?;
     m.add_function(wrap_pyfunction!(py_smoothness_priors, m)?)?;
     m.add_class::<PyLiveEcg>()?;
+    m.add_function(wrap_pyfunction!(py_exclusion, m)?)?;
+    m.add_function(wrap_pyfunction!(py_concordance, m)?)?;
+    m.add_function(wrap_pyfunction!(py_robust_z, m)?)?;
+    m.add_function(wrap_pyfunction!(py_rolling, m)?)?;
+    m.add_function(wrap_pyfunction!(py_swc, m)?)?;
+    m.add_function(wrap_pyfunction!(py_ewma, m)?)?;
+    m.add_function(wrap_pyfunction!(py_cusum, m)?)?;
+    m.add_function(wrap_pyfunction!(py_motion_context, m)?)?;
 
     Ok(())
 }

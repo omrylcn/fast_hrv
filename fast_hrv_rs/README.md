@@ -138,8 +138,10 @@ for packet in packets:                          # any size, e.g. 32 samples
     out = live.push(packet)                     # out["peaks"], out["windows"] (verdicts per metric)
 ```
 
-Also `ecg_clean`, `find_peaks`, `fix_peaks`, `compute_quality`, `hrv_metrics` and single-metric functions.
-The exclusion mode, the baseline statistics and the motion context are Rust-only for now.
+Also `exclusion` and `concordance` (artifact handling on R-peak positions), the baseline statistics
+(`rolling`, `robust_z`, `swc`, `ewma`, `cusum`), `motion_context` (accelerometer), `ecg_clean`,
+`find_peaks`, `fix_peaks`, `compute_quality`, `hrv_metrics` and single-metric functions. Wheels are tested on
+CPython 3.9–3.14.
 
 ## Features and toolchain
 

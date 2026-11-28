@@ -83,6 +83,37 @@ def main():
     assert [w["end_s"] for w in w1] == [w["end_s"] for w in w2]
     assert w1[0]["metrics"]["mean_hr"]["verdict"] == "valid", w1[0]["metrics"]["mean_hr"]
     assert abs(w1[0]["metrics"]["mean_hr"]["value"] - 75.0) < 0.5
+    # exclusion, concordance: a compensated premature beat is excluded, not moved
+    pos = np.cumsum(np.r_[0.5 * fs, nn / 1000 * fs])
+    pos[40] = pos[39] + 0.65 * (pos[40] - pos[39])
+    ex = f.exclusion(pos, fs)
+    assert ex["nn_valid"].dtype == bool and not ex["nn_valid"].all()
+    assert ex["time"]["n_pairs"] < len(nn) - 1 and ex["ectopy_ratio"] > 0, ex["time"]
+    cc = f.concordance(pos, fs)
+    assert cc["n_changed"] > 0 and abs(cc["metrics"]["rmssd"]["rel_diff"]) > 0.01, cc
+    # baseline statistics
+    days = np.arange(10, dtype=np.int64)
+    vals = np.array([3.8, 3.9, 4.0, 4.1, 3.9, 4.0, 3.95, 4.05, 4.0, 3.9])
+    r7 = f.rolling(days, vals, 7, 3, "mean")
+    assert np.isnan(r7[1]) and abs(r7[6] - vals[:7].mean()) < 1e-12
+    med = np.median(vals)
+    assert abs(f.robust_z(4.3, vals) - (4.3 - med) / (1.4826 * np.median(np.abs(vals - med)))) < 1e-12
+    s, lo, mean, hi = f.swc(vals, "sd", 0.5)
+    assert abs(s - 0.5 * vals.std(ddof=1)) < 1e-12 and abs(hi - lo - 2 * s) < 1e-12
+    assert abs(f.ewma(np.array([2.0, 4.0]), 0.5)[1] - 3.0) < 1e-12
+    cu = f.cusum(np.array([0.0, -1.5, -1.5, -1.5]), 0.5, 2.5)
+    assert cu["alarms"] == [(3, "down")], cu["alarms"]
+    # motion context: still sensor, then a 90 degree posture change halfway
+    still = np.tile([0.0, 0.0, 1.0], (30, 1))
+    m = f.motion_context(still)
+    assert m["activity"] == "rest" and not m["posture_change"], m
+    turned = np.vstack([still[:15], np.tile([1.0, 0.0, 0.0], (15, 1))])
+    assert f.motion_context(turned)["posture_change"]
+    try:
+        f.motion_context(np.zeros((5, 2)))
+        raise AssertionError("bad shape accepted")
+    except ValueError:
+        pass
     try:
         f.smoothness_priors(nn, 1e7)
         raise AssertionError("lambda above the limit accepted")

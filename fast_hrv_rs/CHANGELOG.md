@@ -2,6 +2,12 @@
 
 All notable changes to this crate. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.17] - unreleased
+
+- Python binding: `exclusion(positions, fs, alpha=None, physiological_rr_s=None)`, `concordance(positions,
+  fs)`, `robust_z`, `rolling(days, values, window_days, min_periods, stat)`, `swc(reference, "sd"|"percent",
+  k)`, `ewma`, `cusum`, `motion_context(xyz, reference=None)`. All are covered by the wheel smoke test.
+
 ## [0.9.16] - unreleased
 
 - Python binding: PyO3 and rust-numpy 0.22 → 0.30, needed for current Python. Wheels built and smoke-tested
