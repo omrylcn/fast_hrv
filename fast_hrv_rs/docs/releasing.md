@@ -6,13 +6,13 @@ Publishing is manual and needs the owner. Nothing is published by CI on its own.
 
 ## One-time setup (repository owner)
 
-1. **Names.** The crate is `fast-hrv` on crates.io and the wheel is `fast_hrv_rs` on PyPI (`pyproject.toml`
-   `name`). Decide the PyPI name before the first upload; it cannot be renamed later. Both names were free on
-   2026-11-28.
+1. **Names** (decided 2026-11-29): `fast-hrv` on crates.io and on PyPI; the Python import name stays
+   `fast_hrv_rs` (`module-name` in `pyproject.toml`).
 2. **GitHub environment `release`** (Settings → Environments): add yourself as a required reviewer, so every
    publish waits for an explicit approval.
 3. **PyPI trusted publishing** (pypi.org → Your projects → Publishing → add a pending publisher):
-   repository `omrylcn/fast_hrv`, workflow `release.yml`, environment `release`. No token is stored.
+   PyPI project name `fast-hrv`, owner `omrylcn`, repository `fast_hrv`, workflow `release.yml`, environment
+   `release`. No token is stored.
 4. **crates.io token:** create an API token with the `publish-new` and `publish-update` scopes and save it as
    the `release` environment secret `CARGO_REGISTRY_TOKEN`.
 

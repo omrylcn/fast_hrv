@@ -2,7 +2,21 @@
 
 All notable changes to this crate. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
-## [Unreleased]
+## [0.10.0] - 2026-11-29
+
+First published release: crate `fast-hrv` on crates.io, Python package `fast-hrv` on PyPI (import name
+`fast_hrv_rs`). It contains everything listed under 0.8.0–0.9.17 below, which were developed without being
+published. Since 0.9 there were API breaks (new public struct fields, `Fiducial` and `Preset` serde names) and
+one default change (`RefineConfig::rescue_ratio`, 0.9.14), hence the minor version.
+
+Also in this release:
+
+- Python: the distribution is named `fast-hrv` (import name `fast_hrv_rs` unchanged). Type stubs
+  (`fast_hrv_rs.pyi`, `py.typed`) cover every function and `LiveEcg`, checked with `mypy.stubtest`.
+  Package metadata: licence `MIT OR Apache-2.0` (was "MIT"), project URLs.
+- Docs: the crate-level documentation (docs.rs landing page) is rewritten for the current API. All
+  remaining non-English doc comments are translated. The README uses absolute links so it renders on
+  crates.io and PyPI.
 
 - Release tooling: `.github/workflows/release.yml` builds wheels for Linux x86_64/aarch64, macOS
   arm64/x86_64 and Windows x64 (CPython 3.10–3.14) and the sdist. On a `fast-hrv-v<version>` tag it
@@ -11,7 +25,7 @@ All notable changes to this crate. The format follows [Keep a Changelog](https:/
   absolute URLs so they render on crates.io. `cargo publish --dry-run` passes (125 files, 1.0 MiB
   compressed).
 
-## [0.9.17] - unreleased
+## [0.9.17] - unpublished (in 0.10.0)
 
 - Python binding: `exclusion(positions, fs, alpha=None, physiological_rr_s=None)`, `concordance(positions,
   fs)`, `robust_z`, `rolling(days, values, window_days, min_periods, stat)`, `swc(reference, "sd"|"percent",
@@ -22,7 +36,7 @@ All notable changes to this crate. The format follows [Keep a Changelog](https:/
   that were already accurate (231). A fixed bSQI gate is therefore not a library default; the threshold
   belongs to the application.
 
-## [0.9.16] - unreleased
+## [0.9.16] - unpublished (in 0.10.0)
 
 - Python binding: PyO3 and rust-numpy 0.22 → 0.30, needed for current Python. Wheels built and smoke-tested
   locally on CPython 3.12, 3.13 and 3.14. CI builds and tests the wheel on 3.10, 3.12 and 3.14.
@@ -30,7 +44,7 @@ All notable changes to this crate. The format follows [Keep a Changelog](https:/
   longer provide it. `cargo clippy --all-features` is clean again (0.22's macros produced
   E0133 warnings). The Python API is unchanged.
 
-## [0.9.15] - unreleased
+## [0.9.15] - unpublished (in 0.10.0)
 
 - `concordance(positions, fs, &ExclusionParams)`: Kubios correction vs the exclusion mode on the same beats.
   Gives both values and the relative difference for MeanNN, SDNN, RMSSD, SDSD, pNN50 and MeanHR, plus
@@ -38,7 +52,7 @@ All notable changes to this crate. The format follows [Keep a Changelog](https:/
 - Heart-rate dependence helpers: `hr_normalised(value, mean_nn_ms, k)` (Gąsior 2016; `k` required),
   `ln_rmssd_to_mean_nn` (Plews' saturation ratio), `duration_weighted_mean_nn`.
 
-## [0.9.14] - unreleased
+## [0.9.14] - unpublished (in 0.10.0)
 
 - **Default change:** `RefineConfig::rescue_ratio` (default `Some(0.2)`, `RESCUE_RATIO`). A refined peak below
   0.2 × the window's median peak value is moved to the dominant extremum within ±150 ms, if that reaches the
@@ -49,7 +63,7 @@ All notable changes to this crate. The format follows [Keep a Changelog](https:/
   is kept, and the de-dup bound accounts for the shift.
 - MIT-BIH figure and table updated (0.9.13 vs 0.9.14 default); `examples/peak_timing.rs` reads `RESCUE`.
 
-## [0.9.13] - unreleased
+## [0.9.13] - unpublished (in 0.10.0)
 
 - Asymmetry: slope index and area index (Yan 2017; NeuroKit2 `HRV_SI` / `HRV_AI`), SD2d/a, C2d/a, SDNNd/a,
   Cd/Ca (Piskorski & Guzik 2011). Equal to NeuroKit2 to ≤ 1.1e-14. `Asymmetry` / `AsymmetryResult` gained
@@ -60,7 +74,7 @@ All notable changes to this crate. The format follows [Keep a Changelog](https:/
   was none). The fixture was regenerated with pinned versions; its RR series differ from the old one in
   rounding, so the ratios were re-derived.
 
-## [0.9.12] - unreleased
+## [0.9.12] - unpublished (in 0.10.0)
 
 - Time domain: `mcvnn` (MadNN / MedianNN), `sdann1/2/5` and `sdnni1/2/5` with NeuroKit2's segmentation
   (equal to NeuroKit2 to ≤ 1e-15; the reference fixture gained a 21 min record). Catalogue entries with the
@@ -81,7 +95,7 @@ All notable changes to this crate. The format follows [Keep a Changelog](https:/
   systole, RHRV and HeartPy, every other-tool cell verified from its source or documentation, with links.
 - `TimeDomain` gained fields (breaks struct literals without `..`).
 
-## [0.9.11] - unreleased
+## [0.9.11] - unpublished (in 0.10.0)
 
 - Burg autoregressive spectrum: `burg(x, order)` (coefficients and noise variance, equal to NeuroKit2's
   `_signal_arma_burg` to ~1e-15; `tests/neurokit_burg.rs`, `tools/burg_reference.py`), `ar_psd` (one-sided
@@ -89,20 +103,20 @@ All notable changes to this crate. The format follows [Keep a Changelog](https:/
   resampling, bands and rules as Welch; `AR_ORDER` = 16 (Kubios). NeuroKit2 0.3.0's Burg PSD is 2× too
   large (one-sided factor applied twice); documented, ratios unaffected.
 
-## [0.9.10] - unreleased
+## [0.9.10] - unpublished (in 0.10.0)
 
 - Python binding: `hrv(rr)` (every catalogue metric), `metric_catalogue()`, `hrv_with_preset(rr, preset)`
   returning `(metrics, provenance)`, `window_report(rr, corrected=None, respiration_bpm=None)` and
   `smoothness_priors(x, lam)`; the wheel smoke test (`tests/python/smoke.py`) covers them.
 
-## [0.9.9] - unreleased
+## [0.9.9] - unpublished (in 0.10.0)
 
 - `baseline` module: personal-baseline statistics without policy. `ln_values`, calendar-day `rolling`
   mean / median / CV with `min_periods`, `robust_z` (median / MAD), `swc` (`SdFraction`, `FixedPercent`)
   and `normal_band`, `typical_error`, `ewma`, two-sided `cusum` with alarms, `mean_difference`
   (reactivity / recovery), `baseline_status`. All policy parameters are required arguments.
 
-## [0.9.8] - unreleased
+## [0.9.8] - unpublished (in 0.10.0)
 
 Fixes from an independent review of 0.9.5–0.9.7.
 
@@ -130,7 +144,7 @@ Fixes from an independent review of 0.9.5–0.9.7.
 - Compatibility: the new public fields of 0.9.6 (`FrequencyOptions::welch_segment_s`) and 0.9.7
   (`RefineConfig::fiducial`) break struct literals without `..Default::default()`.
 
-## [0.9.7] - unreleased
+## [0.9.7] - unpublished (in 0.10.0)
 
 - `RefineConfig::fiducial` (`Fiducial::{Extremum (default), Centroid, Adaptive}`): which point of the
   QRS is reported by windowed and streaming detection. `Fiducial::ADAPTIVE` uses the QRS energy centroid
@@ -147,7 +161,7 @@ Fixes from an independent review of 0.9.5–0.9.7.
   cover the 0.9.5–0.9.7 additions. `tools/readme_figures.py` redraws the figures from `docs/img/data/`.
   `examples/window_report.rs`; `examples/readme_quickstart.rs` also compiles the crate README snippets.
 
-## [0.9.6] - unreleased
+## [0.9.6] - unpublished (in 0.10.0)
 
 ### Added
 - `window_report(&HrvReport, &WindowContext)` / `window_report_rri(rri, corrected, breathing)`: a
@@ -174,7 +188,7 @@ Fixes from an independent review of 0.9.5–0.9.7.
 ### Changed (breaking for struct literals)
 - New field `FrequencyOptions::welch_segment_s` (use `..FrequencyOptions::default()`).
 
-## [0.9.5] - unreleased
+## [0.9.5] - unpublished (in 0.10.0)
 
 ### Added
 - `smoothness_priors(x, λ)` / `smoothness_priors_trend` / `smoothness_priors_cutoff_hz` (Tarvainen et
@@ -190,7 +204,7 @@ Fixes from an independent review of 0.9.5–0.9.7.
 ### Changed
 - `METRICS`: DFA α2 `min_s` 300 → 1200 s (scales of 16–64 beats need ≥ 20 min).
 
-## [0.9.4] - unreleased
+## [0.9.4] - unpublished (in 0.10.0)
 
 ### Added
 - `RefineConfig::smoothing_hz` (default `None`): search the R-peak extremum in a zero-phase low-pass
@@ -209,7 +223,7 @@ Fixes from an independent review of 0.9.5–0.9.7.
   RMSSD +71 % even with smoothing). Template alignment of each beat to a running average beat is the
   planned fix.
 
-## [0.9.3] - unreleased
+## [0.9.3] - unpublished (in 0.10.0)
 
 ### Fixed (Python packaging and getting started; found by an independent review)
 - Python binding: the PyO3 module was named `fast_hrv` while the wheel is built as `fast_hrv_rs`, so the
@@ -228,7 +242,7 @@ Fixes from an independent review of 0.9.5–0.9.7.
   outside the repository (import, HRV from NN intervals, ECG pipeline, version).
 - `examples/readme_quickstart.rs`: the README's Rust quick start, compiled in CI.
 
-## [0.9.2] - unreleased
+## [0.9.2] - unpublished (in 0.10.0)
 
 ### Added
 - `frequency_domain_neurokit`: frequency-domain metrics computed the way `nk.hrv_frequency` does with its
@@ -242,7 +256,7 @@ Fixes from an independent review of 0.9.5–0.9.7.
   compared only within one method.
 - DFT of any length (Bluestein) and the SciPy-equivalent quadratic interpolating spline (internal).
 
-## [0.9.1] - unreleased
+## [0.9.1] - unpublished (in 0.10.0)
 
 ### Performance
 - `ecg_clean` (NeuroKit2-compatible, zero-phase) about 2× faster on long records: 60 min at 512 Hz
@@ -262,7 +276,7 @@ Fixes from an independent review of 0.9.5–0.9.7.
   against NeuroKit2 (1 / 5 / 30 / 60 min, one thread, peak / RMSSD / SDNN / SampEn / LF/HF agreement).
 - `examples/clean_profile.rs`: timing of the `ecg_clean` parts.
 
-## [0.9.0] - unreleased
+## [0.9.0] - unpublished (in 0.10.0)
 
 ### Added
 - Baevsky stress index: `TimeDomain::stress_index` (`SI = AMo / (2 · Mo · MxDMn)`, Kubios definitions: Mo =
@@ -276,7 +290,7 @@ Fixes from an independent review of 0.9.5–0.9.7.
 ### Changed (breaking for struct literals)
 - New public fields on `TimeDomain` and `NonLinear`.
 
-## [0.8.0] - unreleased
+## [0.8.0] - unpublished (in 0.10.0)
 
 ### Added
 - `respiration` module, breathing rate from a single-lead ECG (EDR): `r_amplitudes` (R amplitude over the

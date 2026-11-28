@@ -29,17 +29,17 @@ flowchart LR
 
 | Stage | In short | Details |
 |---|---|---|
-| Cleaning | NeuroKit2-identical zero-phase filter, or a causal streaming filter (optional notch) whose packet-by-packet output equals the whole-record output bit for bit | [detection.md](docs/detection.md) |
-| R peaks | NeuroKit2 and Elgendi detectors, sub-sample refinement, choice of fiducial point, windowed processing of long records, a streaming detector with the batch output | [detection.md](docs/detection.md) |
+| Cleaning | NeuroKit2-identical zero-phase filter, or a causal streaming filter (optional notch) whose packet-by-packet output equals the whole-record output bit for bit | [detection.md](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/docs/detection.md) |
+| R peaks | NeuroKit2 and Elgendi detectors, sub-sample refinement, choice of fiducial point, windowed processing of long records, a streaming detector with the batch output | [detection.md](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/docs/detection.md) |
 | Signal quality | flat line, saturation, kSQI, pSQI, basSQI, bSQI, template correlation, RR plausibility | `sqi` module |
-| Artifacts | Kubios correction (NeuroKit2-identical) with a per-beat record of what changed, or an exclusion mode that drops intervals around ectopic beats instead of moving them; gap-aware segments | [artifacts.md](docs/artifacts.md) |
-| Metrics | time domain, frequency domain (Welch, Burg AR, Lomb–Scargle, NeuroKit2-compatible), Poincaré, entropy, DFA, asymmetry, fragmentation; smoothness-priors detrending | [metrics.md](docs/metrics.md) |
-| Context | breathing rate from ECG and an HF band centred on it, accelerometer activity and posture | [metrics.md](docs/metrics.md) |
-| Personal baseline | rolling mean / median / CV over calendar days, robust z, smallest worthwhile change, EWMA, CUSUM (statistics only; thresholds stay in the application) | [metrics.md](docs/metrics.md#personal-baseline-statistics) |
-| Window rules | minimum and recommended length for every metric, a per-window verdict with reasons, and coverage-weighted aggregation of short windows | [metrics.md](docs/metrics.md#per-window-report-what-may-be-shown) |
+| Artifacts | Kubios correction (NeuroKit2-identical) with a per-beat record of what changed, or an exclusion mode that drops intervals around ectopic beats instead of moving them; gap-aware segments | [artifacts.md](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/docs/artifacts.md) |
+| Metrics | time domain, frequency domain (Welch, Burg AR, Lomb–Scargle, NeuroKit2-compatible), Poincaré, entropy, DFA, asymmetry, fragmentation; smoothness-priors detrending | [metrics.md](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/docs/metrics.md) |
+| Context | breathing rate from ECG and an HF band centred on it, accelerometer activity and posture | [metrics.md](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/docs/metrics.md) |
+| Personal baseline | rolling mean / median / CV over calendar days, robust z, smallest worthwhile change, EWMA, CUSUM (statistics only; thresholds stay in the application) | [metrics.md](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/docs/metrics.md#personal-baseline-statistics) |
+| Window rules | minimum and recommended length for every metric, a per-window verdict with reasons, and coverage-weighted aggregation of short windows | [metrics.md](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/docs/metrics.md#per-window-report-what-may-be-shown) |
 
 How this compares with NeuroKit2, Kubios, pyHRV, hrv-analysis, systole, RHRV and HeartPy, feature by
-feature: [feature matrix](docs/feature-matrix.md).
+feature: [feature matrix](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/docs/feature-matrix.md).
 
 Plain scalar `f64` code with no heavy dependencies: filters, FFT and splines are part of the crate, and nothing
 assumes a particular CPU (no AVX, no `target-cpu=native`).
@@ -79,14 +79,14 @@ for packet in packets {
 det.flush(&mut out)?;
 ```
 
-A runnable version with gaps is in [`examples/streaming.rs`](examples/streaming.rs).
+A runnable version with gaps is in [`examples/streaming.rs`](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/examples/streaming.rs).
 
 ## Which numbers can be shown
 
 A metric computed on a window is not automatically meaningful: the window may be too short for it, too
 many beats may have been corrected, or slow breathing may have moved the respiratory peak into the LF band.
 `window_report_rri` gives each metric a verdict and the reasons
-([`examples/window_report.rs`](examples/window_report.rs), 60 s, two corrected beats in a row, breathing 7 /min):
+([`examples/window_report.rs`](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/examples/window_report.rs), 60 s, two corrected beats in a row, breathing 7 /min):
 
 ```text
 window 60 s, artifact ratio 2.8 %
@@ -108,11 +108,11 @@ the values.
 - **Against NeuroKit2** (same input): cleaning, R peaks, Kubios correction, time-domain and nonlinear
   metrics are identical to ≤ 3.3e-14 relative; `frequency_domain_neurokit` reproduces `nk.hrv_frequency` LF/HF
   to ≤ 3e-13. The default frequency method follows Task Force / Kubios practice and differs from NeuroKit2 by
-  a few percent. Full table: [accuracy.md](docs/accuracy.md).
+  a few percent. Full table: [accuracy.md](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/docs/accuracy.md).
 - **On annotated real ECG** (MIT-BIH Arrhythmia, 18 records, live path): median RMSSD error 0.34 % against
   the annotated beats (mean 1.6 %, worst 11.8 %) with the default low-amplitude rescue, which fixes detections on
   P waves; `Fiducial::ADAPTIVE` brings the mean to 1.2 % and fixes the large
-  errors on bundle branch blocks ([detection.md](docs/detection.md#fiducial-point-which-point-of-the-qrs-is-reported)).
+  errors on bundle branch blocks ([detection.md](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/docs/detection.md#fiducial-point-which-point-of-the-qrs-is-reported)).
 - **Not claimed:** agreement with a reference device (chest strap, Holter) in the field. Matching NeuroKit2
   shows the methods are implemented as specified, not that a wearable recording is measured correctly.
 
@@ -121,7 +121,8 @@ equivalence for any packet size.
 
 ## Python
 
-The `python` feature builds a PyO3 module (`maturin develop --release`, then `import fast_hrv_rs`):
+`pip install fast-hrv` (wheels for Linux, macOS and Windows, CPython 3.10–3.14), then `import fast_hrv_rs`.
+From a checkout: `maturin develop --release`.
 
 ```python
 import fast_hrv_rs as f
@@ -152,10 +153,10 @@ CPython 3.10–3.14.
 | `simd` | portable unrolled helpers; no CPU-specific instructions; off by default |
 | `parallel` | reserved, currently no effect |
 
-Rust 1.100.0 (`rust-toolchain.toml`), MSRV 1.85, edition 2024. Changes: [CHANGELOG.md](CHANGELOG.md);
-releases: [docs/releasing.md](docs/releasing.md).
-Capacity estimate for a live multi-user pipeline: [CAPACITY.md](CAPACITY.md) (Turkish).
+Rust 1.100.0 (`rust-toolchain.toml`), MSRV 1.85, edition 2024. Changes: [CHANGELOG.md](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/CHANGELOG.md);
+releases: [docs/releasing.md](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/docs/releasing.md).
+Capacity estimate for a live multi-user pipeline: [CAPACITY.md](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/CAPACITY.md) (Turkish).
 
 ## License
 
-Licensed under either of [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE) at your option.
+Licensed under either of [MIT](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/LICENSE-MIT) or [Apache-2.0](https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/LICENSE-APACHE) at your option.
