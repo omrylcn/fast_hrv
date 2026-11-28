@@ -1,6 +1,6 @@
 [package]
 name = "fast-hrv"
-version = "0.9.15"
+version = "0.9.16"
 edition = "2024"
 rust-version = "1.85"
 description = "Fast, dependency-light heart rate variability (HRV) analysis from ECG: R-peaks, artifact correction or exclusion, signal quality, 54 time/frequency (Welch or Lomb–Scargle)/nonlinear/asymmetry/fragmentation metrics, ECG-derived breathing rate"
@@ -25,8 +25,8 @@ python = ["dep:pyo3", "dep:numpy"]
 [dependencies]
 ordered-float = "4.2"
 serde = { version = "1", features = ["derive"], optional = true }
-pyo3 = { version = "0.22", features = ["extension-module"], optional = true }
-numpy = { version = "0.22", optional = true }
+pyo3 = { version = "0.30", features = ["extension-module"], optional = true }
+numpy = { version = "0.30", optional = true }
 
 [dev-dependencies]
 approx = "0.5"

@@ -2,6 +2,13 @@
 
 All notable changes to this crate. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.16] - unreleased
+
+- Python binding: PyO3 and rust-numpy 0.22 → 0.30, needed for current Python. Wheels built and smoke-tested
+  locally on CPython 3.12, 3.13 and 3.14. CI builds and tests the wheel on 3.9, 3.12 and 3.14.
+  `requires-python` is now ≥ 3.9. `cargo clippy --all-features` is clean again (0.22's macros produced
+  E0133 warnings). The Python API is unchanged.
+
 ## [0.9.15] - unreleased
 
 - `concordance(positions, fs, &ExclusionParams)`: Kubios correction vs the exclusion mode on the same beats.
