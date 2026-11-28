@@ -141,7 +141,7 @@ for packet in packets:                          # any size, e.g. 32 samples
 Also `exclusion` and `concordance` (artifact handling on R-peak positions), the baseline statistics
 (`rolling`, `robust_z`, `swc`, `ewma`, `cusum`), `motion_context` (accelerometer), `ecg_clean`,
 `find_peaks`, `fix_peaks`, `compute_quality`, `hrv_metrics` and single-metric functions. Wheels are tested on
-CPython 3.9–3.14.
+CPython 3.10–3.14.
 
 ## Features and toolchain
 

@@ -111,7 +111,7 @@ jobs:
       fail-fast: false
       matrix:
         # oldest supported, current stable, newest
-        python: ["3.9", "3.12", "3.14"]
+        python: ["3.10", "3.12", "3.14"]
     env:
       RUSTFLAGS: "-C target-cpu=x86-64"
     steps:
