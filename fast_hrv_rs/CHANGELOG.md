@@ -2,6 +2,12 @@
 
 All notable changes to this crate. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.10] - unreleased
+
+- Python binding: `hrv(rr)` (every catalogue metric), `metric_catalogue()`, `hrv_with_preset(rr, preset)`
+  returning `(metrics, provenance)`, `window_report(rr, corrected=None, respiration_bpm=None)` and
+  `smoothness_priors(x, lam)`; the wheel smoke test (`tests/python/smoke.py`) covers them.
+
 ## [0.9.9] - unreleased
 
 - `baseline` module: personal-baseline statistics without policy. `ln_values`, calendar-day `rolling`
