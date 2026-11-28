@@ -132,6 +132,12 @@ const LENGTH_DEPENDENT: &[&str] = &[
     "vlf",
     "hti",
     "tinn",
+    "sdann1",
+    "sdann2",
+    "sdann5",
+    "sdnni1",
+    "sdnni2",
+    "sdnni5",
 ];
 const LF_FAMILY: &[&str] = &["lf", "lf_peak"];
 const HF_FAMILY: &[&str] = &["hf", "lnhf", "hf_peak"];

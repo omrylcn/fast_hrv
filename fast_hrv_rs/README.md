@@ -36,7 +36,10 @@ flowchart LR
 | Metrics | time domain, frequency domain (Welch, Burg AR, Lomb–Scargle, NeuroKit2-compatible), Poincaré, entropy, DFA, asymmetry, fragmentation; smoothness-priors detrending | [metrics.md](docs/metrics.md) |
 | Context | breathing rate from ECG and an HF band centred on it, accelerometer activity and posture | [metrics.md](docs/metrics.md) |
 | Personal baseline | rolling mean / median / CV over calendar days, robust z, smallest worthwhile change, EWMA, CUSUM (statistics only; thresholds stay in the application) | [metrics.md](docs/metrics.md#personal-baseline-statistics) |
-| Window rules | minimum and recommended length for every metric, and a per-window verdict with reasons | [metrics.md](docs/metrics.md#per-window-report-what-may-be-shown) |
+| Window rules | minimum and recommended length for every metric, a per-window verdict with reasons, and coverage-weighted aggregation of short windows | [metrics.md](docs/metrics.md#per-window-report-what-may-be-shown) |
+
+How this compares with NeuroKit2, Kubios, pyHRV, hrv-analysis, systole, RHRV and HeartPy, feature by
+feature: [feature matrix](docs/feature-matrix.md).
 
 Plain scalar `f64` code with no heavy dependencies: filters, FFT and splines are part of the crate, and nothing
 assumes a particular CPU (no AVX, no `target-cpu=native`).
@@ -128,10 +131,14 @@ m, prov = f.hrv_with_preset(rr_ms, "kubios_like")   # or "task_force", "neurokit
 w = f.window_report(rr_ms, corrected, 15.0)    # w["metrics"]["rmssd"] -> {"value", "verdict", "reasons"}
 f.metric_catalogue()["lf_hf"]                  # min / recommended / strict lengths, artifact limit
 f.smoothness_priors(rr_ms, 500.0)              # detrended series
+
+live = f.LiveEcg(512, window_s=60, step_s=10)   # live: filter, R peaks, HRV windows
+for packet in packets:                          # any size, e.g. 32 samples
+    out = live.push(packet)                     # out["peaks"], out["windows"] (verdicts per metric)
 ```
 
 Also `ecg_clean`, `find_peaks`, `fix_peaks`, `compute_quality`, `hrv_metrics` and single-metric functions.
-Streaming detection, the exclusion mode and the motion context are Rust-only for now.
+The exclusion mode, the baseline statistics and the motion context are Rust-only for now.
 
 ## Features and toolchain
 

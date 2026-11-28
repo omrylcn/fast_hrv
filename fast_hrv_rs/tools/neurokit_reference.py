@@ -45,6 +45,9 @@ TIME = {
     "HRV_MadNN": "time.mad_nn", "HRV_IQRNN": "time.iqr_nn", "HRV_MinNN": "time.min_nn", "HRV_MaxNN": "time.max_nn",
     "HRV_CVNN": "time.cvnn", "HRV_CVSD": "time.cvsd", "HRV_HTI": "time.hti", "HRV_TINN": "time.tinn",
     "HRV_SDRMSSD": "time.sdrmssd", "HRV_Prc20NN": "time.prc20_nn", "HRV_Prc80NN": "time.prc80_nn",
+    "HRV_MCVNN": "time.mcvnn", "HRV_SDANN1": "time.sdann1", "HRV_SDANN2": "time.sdann2",
+    "HRV_SDANN5": "time.sdann5", "HRV_SDNNI1": "time.sdnni1", "HRV_SDNNI2": "time.sdnni2",
+    "HRV_SDNNI5": "time.sdnni5",
 }
 FREQ = {"HRV_VLF": "frequency.vlf", "HRV_LF": "frequency.lf", "HRV_HF": "frequency.hf", "HRV_LFHF": "frequency.lf_hf",
         "HRV_LnHF": "frequency.lnhf"}
@@ -109,7 +112,7 @@ def make_hrv():
     for seed, (resp, baro) in enumerate([(25, 15), (10, 30), (40, 5)]):
         cases.append(hrv_case(f"synthetic_resp{resp}_baro{baro}_300s_512hz", synthetic_peaks(300, resp, baro, seed, 512), 512))
     cases.append(hrv_case("synthetic_resp25_baro15_300s_1000hz", synthetic_peaks(300, 25, 15, 7, 1000), 1000))
-    for hr, dur, seed in [(70, 300, 11), (90, 180, 12), (65, 120, 13), (75, 60, 14)]:
+    for hr, dur, seed in [(70, 300, 11), (90, 180, 12), (65, 120, 13), (75, 60, 14), (72, 1260, 15)]:
         cases.append(hrv_case(f"nk_simulated_hr{hr}_{dur}s_512hz", simulated_peaks(dur, hr, seed), 512))
     return {"versions": VERSIONS, "cases": cases}
 

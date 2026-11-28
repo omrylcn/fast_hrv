@@ -497,7 +497,11 @@ fn masked_rmssd_all_valid_and_too_few_pairs() {
     let rr = rri_from_positions(&truth, FS);
     assert_eq!(out.rmssd().unwrap().to_bits(), compute_rmssd(&rr).to_bits());
     let td = out.time_domain();
-    assert_eq!(td.time, fast_hrv::time_domain(&rr));
+    // compared as text: identical values, and NaN fields (e.g. SDANN5 on 4 min) print equal
+    assert_eq!(
+        format!("{:?}", td.time),
+        format!("{:?}", fast_hrv::time_domain(&rr))
+    );
     assert_eq!((td.n_nn, td.n_pairs), (299, 298));
 
     // every second beat ectopic-like (bigeminy): no two adjacent NN survive

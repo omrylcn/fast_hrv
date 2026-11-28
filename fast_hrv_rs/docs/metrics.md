@@ -6,7 +6,7 @@
 
 | Group | Metrics |
 |---|---|
-| Time domain | MeanNN, SDNN, RMSSD, lnRMSSD, SDSD, SDRMSSD, pNN50, pNN20, MedianNN, MadNN, IQRNN, Prc20NN, Prc80NN, MinNN, MaxNN, CVNN, CVSD, MeanHR, SDHR, HTI, TINN, Baevsky stress index (and √SI) |
+| Time domain | MeanNN, SDNN, RMSSD, lnRMSSD, SDSD, SDRMSSD, pNN50, pNN20, MedianNN, MadNN, MCVNN, IQRNN, Prc20NN, Prc80NN, MinNN, MaxNN, CVNN, CVSD, MeanHR, SDHR, HTI, TINN, SDANN1/2/5, SDNNI1/2/5 (NeuroKit2 segmentation), Baevsky stress index (and √SI) |
 | Frequency domain: Welch on 4 Hz cubic-spline resampling (`frequency_domain`), Burg AR(16) on the same resampling (`frequency_domain_ar`), Lomb–Scargle on the uneven beat times (`frequency_domain_lomb`), or NeuroKit2-compatible (`frequency_domain_neurokit`) | VLF, LF, HF, lnHF, total power, LF/HF, LFnu, HFnu, LF peak, HF peak |
 | Nonlinear | SD1, SD2, SD1/SD2, S (ellipse area), CSI, CSI modified, CVI, SampEn, ApEn, DFA α1, DFA α2 |
 | Asymmetry | GI, PI, SD1d, SD1a, C1d, C1a |
@@ -150,3 +150,11 @@ shift-start recording, a 7-day rolling mean with at least 3 valid days, SWC 0.5 
 (Plews; Buchheit 2014, who notes that no particular fraction is proven meaningful). EWMA and CUSUM are not
 validated on daily HRV for stress or fatigue; rolling-median baselines with CUSUM-type alarms come from
 resting heart rate studies (Alavi et al. 2022).
+
+## Combining short windows
+
+`aggregate_windows(values, coverage, min_coverage, min_windows)` combines per-window values of one metric
+(e.g. lnRMSSD of each valid 60 s window in a 5–15 min block) into a coverage-weighted median, the
+multiple-short-epoch approach of Quigley et al. 2024 (three 10 s RMSSD values already agree with 5 min at
+r = 0.94, Munoz et al. 2015). Windows below `min_coverage` or with a missing value are skipped; fewer than
+`min_windows` left gives NaN. Pass only windows that passed the quality checks.
