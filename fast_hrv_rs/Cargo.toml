@@ -1,6 +1,6 @@
 [package]
 name = "fast-hrv"
-version = "0.9.17"
+version = "0.10.0"
 edition = "2024"
 rust-version = "1.85"
 description = "Heart rate variability (HRV) from ECG: cleaning, R peaks, artifact correction or exclusion, signal quality, NeuroKit2-equivalent metrics, live streaming identical to batch, per-window validity verdicts"

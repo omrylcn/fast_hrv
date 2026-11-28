@@ -1,17 +1,18 @@
-//! Frekans alanı HRV metrikleri: Welch (varsayılan, eşit aralıklı yeniden örnekleme) ve
-//! Lomb–Scargle ([`frequency_domain_lomb`], düzensiz aralıklı NN için).
+//! Frequency-domain HRV: Welch (default, on an evenly resampled series), Burg AR
+//! ([`frequency_domain_ar`]), Lomb–Scargle ([`frequency_domain_lomb`], on the uneven beat times) and a
+//! NeuroKit2-compatible mode ([`crate::frequency_nk`]).
 //!
-//! Adımlar (Task Force 1996 / NeuroKit2 ile aynı mantık):
-//! 1. RR aralıklarından zaman ekseni (atımların zamanı) çıkarılır.
-//! 2. RR serisi 4 Hz'e doğal kübik spline ile eşit aralıklı örneklenir.
-//! 3. Ortalama çıkarılır; Welch: Hann penceresi, %50 örtüşme, segment 256 örnek (64 sn; kısa kayıtta tamamı).
-//! 4. Güç yoğunluğu (ms²/Hz) bantlar üzerinde yamuk kuralıyla, bant kenarlarında kırpılarak toplanır
-//!    (kenardaki yamuk iki banda birden yazılmaz).
-//! 5. Bant başına en az süre: HF ≥ 60 sn, LF ≥ 120 sn, VLF ≥ 300 sn; altında NaN ([`FrequencyOptions`]).
-//!    Sabit (değişkenliği sayısal gürültü düzeyinde) RR serisinde güçler 0, LF/HF ve oranlar NaN.
+//! Steps (Task Force 1996 / NeuroKit2 logic):
+//! 1. The beat times are taken from the cumulative RR intervals.
+//! 2. The RR series is resampled at 4 Hz with a natural cubic spline.
+//! 3. The mean is removed; Welch: Hann window, 50 % overlap, 256-sample segments (64 s; the whole record if shorter).
+//! 4. The density (ms²/Hz) is integrated per band with the trapezoid rule, clipped at the band edges
+//!    (a trapezoid on an edge is not counted in both bands).
+//! 5. Minimum duration per band: HF ≥ 60 s, LF ≥ 120 s, VLF ≥ 300 s; NaN below ([`FrequencyOptions`]).
+//!    A constant RR series (variability at numerical noise level) gives 0 power and NaN ratios.
 //!
 //! Bantlar: VLF 0.0033–0.04, LF 0.04–0.15, HF 0.15–0.4 Hz. Normalize: LFnu = LF / (LF + HF) × 100.
-//! Dış bağımlılık yok (FFT kendi içinde, radix-2).
+//! No external dependency (in-crate radix-2 FFT).
 
 use std::f64::consts::PI;
 
@@ -28,7 +29,7 @@ pub const VHF: (f64, f64) = (0.4, 0.5);
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct FrequencyDomain {
-    /// Bant güçleri (ms²)
+    /// Band powers (ms²)
     pub vlf: f64,
     pub lf: f64,
     pub hf: f64,
@@ -39,10 +40,10 @@ pub struct FrequencyDomain {
     pub lf_hf: f64,
     /// ln(HF) (HF in ms²), NeuroKit2 `HRV_LnHF`
     pub lnhf: f64,
-    /// Normalize güçler (%): LF / (LF + HF), HF / (LF + HF)
+    /// Normalised powers (%): LF / (LF + HF), HF / (LF + HF)
     pub lfnu: f64,
     pub hfnu: f64,
-    /// LF ve HF bantlarındaki tepe frekansları (Hz)
+    /// Peak frequencies in the LF and HF bands (Hz)
     pub lf_peak: f64,
     pub hf_peak: f64,
 }
@@ -70,7 +71,7 @@ impl FrequencyDomain {
     }
 }
 
-/// Doğal kübik spline ile (x, y) noktalarından `xs` üzerinde değer üretir. `x` artan olmalı.
+/// Natural cubic spline through `(x, y)`, evaluated at `xs`. `x` must be increasing.
 pub fn cubic_spline(x: &[f64], y: &[f64], xs: &[f64]) -> Vec<f64> {
     let n = x.len();
     if n < 3 {
@@ -79,7 +80,7 @@ pub fn cubic_spline(x: &[f64], y: &[f64], xs: &[f64]) -> Vec<f64> {
             .map(|_| y.first().copied().unwrap_or(f64::NAN))
             .collect();
     }
-    // İkinci türevler (doğal sınır: uçlarda 0), üç köşegenli sistem (Thomas algoritması)
+    // second derivatives (natural boundary: 0 at the ends), tridiagonal system (Thomas algorithm)
     let mut m = vec![0.0; n];
     let mut c = vec![0.0; n];
     let mut d = vec![0.0; n];
@@ -115,7 +116,7 @@ pub fn cubic_spline(x: &[f64], y: &[f64], xs: &[f64]) -> Vec<f64> {
     out
 }
 
-/// Yerinde, özyinelemesiz radix-2 FFT. `re.len()` 2'nin kuvveti olmalı.
+/// In-place iterative radix-2 FFT. `re.len()` must be a power of two.
 pub(crate) fn fft_pow2(re: &mut [f64], im: &mut [f64]) {
     fft(re, im)
 }
@@ -158,13 +159,13 @@ fn fft(re: &mut [f64], im: &mut [f64]) {
     }
 }
 
-/// Welch güç spektral yoğunluğu (tek taraflı, yoğunluk ölçekli; SciPy `welch(..., window='hann', scaling='density')` ile aynı).
-/// Döner: (frekanslar Hz, PSD birim²/Hz)
+/// Welch power spectral density, one-sided, density scaling (as SciPy
+/// `welch(..., window='hann', scaling='density')`). Returns (frequencies in Hz, PSD in unit²/Hz).
 pub fn welch(signal: &[f64], fs: f64, nperseg: usize) -> (Vec<f64>, Vec<f64>) {
     let nperseg = nperseg.min(signal.len()).max(2);
     let nfft = nperseg.next_power_of_two();
     let step = (nperseg / 2).max(1);
-    // Periyodik Hann penceresi (SciPy get_window('hann') varsayılanı)
+    // periodic Hann window (SciPy get_window('hann') default)
     let win: Vec<f64> = (0..nperseg)
         .map(|i| 0.5 - 0.5 * (2.0 * PI * i as f64 / nperseg as f64).cos())
         .collect();
@@ -192,7 +193,7 @@ pub fn welch(signal: &[f64], fs: f64, nperseg: usize) -> (Vec<f64>, Vec<f64>) {
     for (k, p) in psd.iter_mut().enumerate() {
         *p *= scale;
         if k != 0 && !(nfft % 2 == 0 && k == n_freq - 1) {
-            *p *= 2.0; // tek taraflı
+            *p *= 2.0; // one-sided
         }
     }
     let freqs = (0..n_freq).map(|k| k as f64 * fs / nfft as f64).collect();
@@ -261,8 +262,8 @@ impl Default for FrequencyOptions {
 /// (e.g. a constant RR series) and are reported as 0, with undefined ratios (NaN).
 pub const POWER_FLOOR_REL: f64 = 1e-12;
 
-/// RR aralıklarından (ms) frekans alanı metrikleri, varsayılan en az süre kurallarıyla
-/// (HF ≥ 60 s, LF ≥ 120 s, VLF ≥ 300 s; bkz. [`FrequencyOptions`]). En az 10 aralık gerekir.
+/// Frequency-domain metrics from RR intervals (ms) with the default minimum durations (HF ≥ 60 s,
+/// LF ≥ 120 s, VLF ≥ 300 s; see [`FrequencyOptions`]). Needs at least 10 intervals.
 pub fn frequency_domain(rri: &[f64]) -> FrequencyDomain {
     frequency_domain_with(rri, &FrequencyOptions::default())
 }
@@ -278,7 +279,7 @@ pub fn frequency_domain_with(rri: &[f64], opts: &FrequencyOptions) -> FrequencyD
         return FrequencyDomain::nan();
     }
     let record_s = rri.iter().sum::<f64>() / 1000.0;
-    // Atım zamanları (sn): ilk aralığın sonu t0
+    // beat times (s): the end of the first interval is t0
     let mut t = Vec::with_capacity(rri.len());
     let mut acc = 0.0;
     for &r in rri {
@@ -704,7 +705,7 @@ mod tests {
 
     #[test]
     fn welch_parseval_white_noise_density() {
-        // Sabit olmayan bir sinüs: tepe frekansı doğru bulunmalı
+        // a sine: its peak frequency must be found
         let fs = 4.0;
         let f0 = 0.25;
         let x: Vec<f64> = (0..1024)
@@ -718,7 +719,7 @@ mod tests {
             .unwrap()
             .0;
         assert_relative_eq!(*peak, f0, epsilon = fs / 256.0);
-        // Sinüsün gücü (genlik²/2 = 0.5) ≈ PSD'nin integrali
+        // power of the sine (amplitude²/2 = 0.5) ≈ integral of the PSD
         let total: f64 = (1..f.len())
             .map(|k| 0.5 * (p[k - 1] + p[k]) * (f[k] - f[k - 1]))
             .sum();
@@ -727,7 +728,7 @@ mod tests {
 
     #[test]
     fn respiratory_modulation_lands_in_hf() {
-        // 0.25 Hz (solunum) ile modüle RR → güç HF bandında, LF/HF küçük
+        // RR modulated at 0.25 Hz (breathing) → power in HF, small LF/HF
         let mut rri = Vec::new();
         let mut t = 0.0;
         while t < 300.0 {
@@ -821,6 +822,6 @@ mod tests {
 
     #[test]
     fn short_record_is_nan() {
-        assert!(frequency_domain(&[800.0; 20]).lf.is_nan()); // 16 sn < 60 sn (HF en az süresi)
+        assert!(frequency_domain(&[800.0; 20]).lf.is_nan()); // 16 s < 60 s (HF minimum)
     }
 }

@@ -1,32 +1,38 @@
 //! # fast-hrv
 //!
-//! EKG'den kalp hızı değişkenliğine (HRV) hızlı ve bağımlılıksız Rust kütüphanesi.
+//! Heart rate variability (HRV) from ECG: cleaning, R peaks, artifact handling, metrics and the context
+//! needed to interpret them, offline or packet by packet.
 //!
-//! - **Sinyal:** SciPy eşdeğeri Butterworth tasarımı ([`filter`]), NeuroKit2 uyumlu sıfır fazlı EKG
-//!   temizleme ve paket paket akış filtresi ([`ecg`]), R tepe tespiti (NeuroKit2 yöntemi; Elgendi,
-//!   alt-örnek inceltme, iki detektörlü bSQI ve uzun kayıtlar için pencereli işleme: [`detect`]; aynı
-//!   pencereli çıktıyı paket paket veren akış detektörü: [`stream`]), Kubios
-//!   artefakt düzeltme (atım başına değişen/eklenen/silinen sonucu, alt-örnek konumlarda da:
-//!   [`peaks::fix_positions_with`]), düzeltme yerine dışlama kipi (ektopik / şüpheli atım sınıfları,
-//!   NN geçerlilik maskesi, artefakt oranı: [`exclusion`]), boşluk farkında RR ([`gaps`]), mutlak
-//!   sinyal kalitesi indeksleri ([`sqi`]).
-//! - **HRV, 41 metrik:** zaman alanı (17), frekans alanı (9), doğrusal olmayan (9), asimetri (6).
+//! - **Signal:** SciPy-equivalent Butterworth design ([`filter`]); NeuroKit2-identical zero-phase ECG
+//!   cleaning and a causal streaming filter ([`ecg`]); R peaks with the NeuroKit2 method or Elgendi,
+//!   sub-sample refinement with low-amplitude rescue and a choice of fiducial point, two detectors with
+//!   bSQI, windowed processing of long records ([`detect`]); a streaming detector with exactly the batch
+//!   output ([`stream`]); signal quality indices ([`sqi`]).
+//! - **Artifacts:** Kubios correction with a per-beat change record ([`peaks`]), or the exclusion mode
+//!   that leaves ectopic beats in place ([`exclusion`]); gap-aware segments ([`gaps`]); the two compared
+//!   on the same beats ([`concordance()`]).
+//! - **Metrics:** time domain (incl. SDANN/SDNNI, Baevsky stress index), frequency domain (Welch, Burg
+//!   AR, Lomb–Scargle, NeuroKit2-compatible; VLF/LF/HF/VHF), Poincaré, entropy, DFA, asymmetry,
+//!   fragmentation ([`report::hrv`], catalogue in [`METRICS`]); smoothness-priors detrending
+//!   ([`detrend`]); named presets with provenance ([`presets`]).
+//! - **Context and decisions:** breathing rate from the ECG ([`respiration`]), accelerometer activity and
+//!   posture ([`motion`]), a per-window verdict for every metric ([`window_report()`]), live windows from
+//!   streaming peaks ([`live`]), short-window aggregation ([`aggregate`]) and personal-baseline
+//!   statistics ([`baseline`]).
 //!
 //! ```
-//! // R tepe indekslerinden (512 Hz) bütün metrikler
+//! // every metric from R-peak sample indices (512 Hz)
 //! let peaks: Vec<usize> = (0..400).map(|i| i * 410 + (i % 7) * 3).collect();
 //! let rri = fast_hrv::rri_from_peaks(&peaks, 512);
 //! let report = fast_hrv::hrv(&rri);
 //! println!("RMSSD {:.1} ms, LF/HF {:.2}", report.time.rmssd, report.frequency.lf_hf);
 //! ```
 //!
-//! ## Özellikler (features)
-//! - `serde` — rapor yapılarını serileştirme
-//! - `parallel` — ayrılmış, şu an etkisiz
-//! - `simd` — taşınabilir döngü açma yardımcıları (CPU'ya özel talimat yok, varsayılan kapalı)
-//! - `python` — PyO3 ile Python bağlaması (`import fast_hrv`)
-//!
-//! Kaynak: `omrylcn/fast_hrv` (fast_hrv_rs) üzerine kurulmuştur.
+//! ## Features
+//! - `serde`: serialisation of reports and configurations
+//! - `parallel`: reserved, currently no effect
+//! - `simd`: portable unrolled helpers (no CPU-specific instructions; off by default)
+//! - `python`: PyO3 binding (`pip install fast-hrv`, `import fast_hrv_rs`)
 
 // Index loops are the clearest form for the DSP kernels here (several arrays indexed together).
 #![allow(clippy::needless_range_loop)]

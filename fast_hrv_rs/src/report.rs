@@ -1,4 +1,4 @@
-//! Tek çağrıda bütün HRV metrikleri: zaman alanı, frekans alanı, doğrusal olmayan, asimetri.
+//! Every HRV metric in one call: time domain, frequency domain, nonlinear, asymmetry, fragmentation.
 //!
 //! ```
 //! let rri = vec![812.0, 790.5, 845.0, 801.2, 830.0, 815.5, 798.0, 822.3, 808.8, 840.1, 795.0, 818.0];
@@ -16,21 +16,21 @@ use crate::{
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct NonLinear {
-    /// Poincaré: kısa ve uzun dönem değişkenlik (ms), oranları
+    /// Poincaré: short- and long-term variability (ms) and their ratio
     pub sd1: f64,
     pub sd2: f64,
     pub sd1_sd2: f64,
-    /// Kardiyak sempatik ve vagal indeksler
+    /// Cardiac sympathetic and vagal indices (Toichi): CSI = SD2 / SD1, CVI = log10(SD1 · SD2 · 16)
     pub csi: f64,
     pub cvi: f64,
     /// Modified CSI (Jeppesen 2014): `(4·SD2)² / (4·SD1)`
     pub csi_modified: f64,
     /// Area of the Poincaré ellipse `π · SD1 · SD2` (ms²)
     pub s: f64,
-    /// Örnek ve yaklaşık entropi (m = 2, r = 0.2 × SDNN)
+    /// Sample and approximate entropy (m = 2, r = 0.2 × SDNN)
     pub sampen: f64,
     pub apen: f64,
-    /// DFA kısa (4–16 atım) ve uzun (16–64 atım) ölçek eğimleri
+    /// DFA short-term (4–16 beats) and long-term (16–64 beats) scaling exponents
     pub dfa_alpha1: f64,
     pub dfa_alpha2: f64,
 }
@@ -38,10 +38,10 @@ pub struct NonLinear {
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Asymmetry {
-    /// Guzik ve Porta indeksleri (%)
+    /// Guzik and Porta indices (%)
     pub gi: f64,
     pub pi: f64,
-    /// Yavaşlama / hızlanma katkıları
+    /// Deceleration / acceleration contributions
     pub sd1d: f64,
     pub sd1a: f64,
     pub c1d: f64,
@@ -63,7 +63,7 @@ pub struct Asymmetry {
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct HrvReport {
-    /// Kullanılan aralık sayısı
+    /// Number of intervals used
     pub n: usize,
     pub time: TimeDomain,
     pub frequency: FrequencyDomain,
@@ -161,10 +161,11 @@ impl HrvReport {
     }
 }
 
-/// NN aralıklarından (ms) bütün metrikler. Kısa kayıtlarda hesaplanamayanlar NaN döner:
-/// zaman alanı ≥ 3 aralık, frekans alanı bant başına HF ≥ 60 sn, LF ≥ 120 sn, VLF ≥ 300 sn (RR toplamı), entropi/DFA ≥ 16 aralık.
+/// Every metric from NN intervals (ms). Metrics that cannot be computed on a short record are NaN:
+/// time domain ≥ 3 intervals; frequency domain per band HF ≥ 60 s, LF ≥ 120 s, VLF ≥ 300 s (sum of RR);
+/// entropy / DFA ≥ 16 intervals.
 ///
-/// Girdide NaN/sonsuz bir aralık varsa bütün metrikler NaN döner (panik yok).
+/// A NaN or infinite interval makes every metric NaN (no panic).
 pub fn hrv(rri: &[f64]) -> HrvReport {
     let nan = f64::NAN;
     if rri.iter().any(|x| !x.is_finite()) {
@@ -227,10 +228,10 @@ pub fn hrv(rri: &[f64]) -> HrvReport {
     }
 }
 
-/// R tepe örnek indekslerinden (ve örnekleme frekansından) NN aralıkları (ms).
+/// NN intervals (ms) from R-peak sample indices and the sampling rate.
 ///
-/// Panik yok: sıralı olmayan ya da yinelenen bir tepe çifti (aralık ≤ 0) veya `sampling_rate == 0`
-/// o aralık için NaN üretir. Doğrulama ve hata için [`try_rri_from_peaks`]; boşluklu kayıtlar için
+/// No panic: an unsorted or repeated pair of peaks (interval ≤ 0) or `sampling_rate == 0` gives NaN for
+/// that interval. For validation with an error use [`try_rri_from_peaks`]; for records with gaps
 /// [`crate::gaps::rri_with_gaps`].
 pub fn rri_from_peaks(peaks: &[usize], sampling_rate: u32) -> Vec<f64> {
     peaks
@@ -330,7 +331,7 @@ mod tests {
 
     #[test]
     fn five_minute_record_fills_everything() {
-        // 5 dk, solunum (0.25 Hz) + baroreseptör (0.1 Hz) modülasyonu
+        // 5 min, respiratory (0.25 Hz) + baroreflex (0.1 Hz) modulation
         let mut rri = Vec::new();
         let mut t = 0.0;
         while t < 300.0 {
@@ -355,7 +356,7 @@ mod tests {
         }
         assert!(
             r.frequency.hf > r.frequency.lf,
-            "solunum genliği daha büyük"
+            "the respiratory modulation is the larger one"
         );
     }
 

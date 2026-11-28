@@ -3,12 +3,12 @@ requires = ["maturin>=1.4,<2.0"]
 build-backend = "maturin"
 
 [project]
-name = "fast_hrv_rs"
+name = "fast-hrv"
 dynamic = ["version"]
-description = "Fast HRV analysis - Rust implementation with Python bindings"
+description = "Heart rate variability (HRV) from ECG in Rust, with Python bindings: R peaks, artifact handling, NeuroKit2-equivalent metrics, live streaming, per-window validity verdicts"
 readme = "README.md"
 requires-python = ">=3.10"
-license = {text = "MIT"}
+license = {text = "MIT OR Apache-2.0"}
 keywords = ["hrv", "ecg", "heart-rate-variability", "signal-processing"]
 classifiers = [
     "Programming Language :: Rust",
@@ -21,6 +21,11 @@ classifiers = [
     "Programming Language :: Python :: 3.14",
 ]
 dependencies = ["numpy>=1.20"]
+
+[project.urls]
+Repository = "https://github.com/omrylcn/fast_hrv"
+Documentation = "https://github.com/omrylcn/fast_hrv/tree/main/fast_hrv_rs/docs"
+Changelog = "https://github.com/omrylcn/fast_hrv/blob/main/fast_hrv_rs/CHANGELOG.md"
 
 [project.optional-dependencies]
 dev = ["pytest", "neurokit2"]

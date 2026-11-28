@@ -1,45 +1,45 @@
-//! Zaman alanı HRV metrikleri (Task Force 1996 tanımları; NeuroKit2 adlarıyla uyumlu).
+//! Time-domain HRV metrics (Task Force 1996 definitions; NeuroKit2 names).
 //!
-//! Girdi: NN (RR) aralıkları, milisaniye. Hepsi tek geçişte ve kopyasız (sıralama için tek kopya).
+//! Input: NN (RR) intervals in milliseconds. Single pass without copies (one sorted copy).
 
 use crate::hrv::{compute_pnn20, compute_pnn50, compute_rmssd, compute_sdsd, mean, std_ddof};
 
-/// Bütün zaman alanı metrikleri.
+/// All time-domain metrics.
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct TimeDomain {
     /// Ortalama NN (ms)
     pub mean_nn: f64,
-    /// NN standart sapması (ms)
+    /// Standard deviation of NN (ms)
     pub sdnn: f64,
-    /// Ardışık farkların karekök ortalaması (ms)
+    /// Root mean square of successive differences (ms)
     pub rmssd: f64,
     /// ln(RMSSD) (RMSSD in ms); the usual scale for statistics and baselines
     pub ln_rmssd: f64,
-    /// Ardışık farkların standart sapması (ms)
+    /// Standard deviation of successive differences (ms)
     pub sdsd: f64,
-    /// |fark| > 50 ms olan ardışık çiftlerin yüzdesi
+    /// Share (%) of successive differences with |difference| > 50 ms
     pub pnn50: f64,
-    /// |fark| > 20 ms olan ardışık çiftlerin yüzdesi
+    /// Share (%) of successive differences with |difference| > 20 ms
     pub pnn20: f64,
     /// Medyan NN (ms)
     pub median_nn: f64,
-    /// Ölçeklenmiş medyan mutlak sapma (ms; 1.4826 × MAD, normal dağılımda SDNN'e denk)
+    /// Scaled median absolute deviation (ms; 1.4826 × MAD, equals SDNN for normal data)
     pub mad_nn: f64,
-    /// Çeyrekler arası açıklık (ms)
+    /// Interquartile range (ms)
     pub iqr_nn: f64,
-    /// En küçük ve en büyük NN (ms)
+    /// Smallest and largest NN (ms)
     pub min_nn: f64,
     pub max_nn: f64,
-    /// Değişim katsayıları: SDNN / MeanNN, RMSSD / MeanNN
+    /// Coefficients of variation: SDNN / MeanNN, RMSSD / MeanNN
     pub cvnn: f64,
     pub cvsd: f64,
-    /// Ortalama ve standart sapma kalp hızı (atım/dk)
+    /// Mean and standard deviation of the heart rate (beats/min)
     pub mean_hr: f64,
     pub sd_hr: f64,
-    /// HRV üçgen indeksi (toplam NN / histogram tepesi, kutu genişliği 1/128 s)
+    /// HRV triangular index (number of NN / histogram peak, bin width 1/128 s)
     pub hti: f64,
-    /// Üçgen enterpolasyonla NN histogram taban genişliği (ms)
+    /// Triangular interpolation of the NN histogram: base width (ms)
     pub tinn: f64,
     /// SDNN / RMSSD (Sollers 2007; NeuroKit2 `HRV_SDRMSSD`)
     pub sdrmssd: f64,
@@ -71,7 +71,7 @@ pub struct TimeDomain {
     pub sdnni5: f64,
 }
 
-/// Lineer enterpolasyonlu yüzdelik (NumPy `percentile` varsayılanı ile aynı). `sorted` artan sıralı olmalı.
+/// Percentile with linear interpolation (as NumPy `percentile`). `sorted` must be ascending.
 pub fn percentile_sorted(sorted: &[f64], p: f64) -> f64 {
     if sorted.is_empty() {
         return f64::NAN;
@@ -82,18 +82,18 @@ pub fn percentile_sorted(sorted: &[f64], p: f64) -> f64 {
     sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo as f64)
 }
 
-const HIST_BIN_MS: f64 = 1000.0 / 128.0; // 7.8125 ms (Task Force standardı)
+const HIST_BIN_MS: f64 = 1000.0 / 128.0; // 7.8125 ms (Task Force standard)
 
-/// TINN için en fazla histogram kutusu (2048 × 7,8125 ms = 16 s RR aralığı). Daha geniş bir dağılım
-/// (ör. bir boşluğun tek RR olarak girmesi) TINN = NaN verir; maliyet O(B²) ile sınırlı kalır.
+/// Largest number of histogram bins for TINN (2048 × 7.8125 ms = 16 s of RR range). A wider spread (e.g.
+/// a gap entered as one RR) gives TINN = NaN and keeps the O(B²) cost bounded.
 pub const MAX_TINN_BINS: usize = 2048;
 
-/// NN histogramı, kutular 0'dan başlayan sabit ızgarada (NeuroKit2 `np.arange(0, max + bin, bin)` ile
-/// aynı kutular). Sadece dolu aralık `[k_min, k_last]` tutulur: `(k_min, sayımlar)`.
-/// Kutu sayısı `max_bins`'i aşarsa `None` (bellek ayrılmaz).
+/// NN histogram on a fixed grid starting at 0 (the same bins as NeuroKit2 `np.arange(0, max + bin,
+/// bin)`). Only the occupied range `[k_min, k_last]` is kept: `(k_min, counts)`. `None` (nothing
+/// allocated) if more than `max_bins` bins would be needed.
 fn histogram(sorted: &[f64], max_bins: usize) -> Option<(usize, Vec<usize>)> {
     let max = sorted[sorted.len() - 1];
-    // numpy arange uzunluğu: ceil((max + bin) / bin) kenar → kenar - 1 kutu; son kutu sağdan kapalı
+    // numpy arange length: ceil((max + bin) / bin) edges → edges − 1 bins; the last bin is closed on the right
     let n_edges = ((max + HIST_BIN_MS) / HIST_BIN_MS).ceil() as usize;
     let k_last = n_edges.saturating_sub(2);
     let bin = |x: f64| ((x / HIST_BIN_MS).floor() as usize).min(k_last);
@@ -109,7 +109,7 @@ fn histogram(sorted: &[f64], max_bins: usize) -> Option<(usize, Vec<usize>)> {
     Some((k_min, h))
 }
 
-/// En yüksek kutunun sayımı (HTI paydası), histogram ayırmadan (sıralı dizide koşu uzunluğu).
+/// Count of the tallest bin (HTI denominator) without allocating a histogram (run lengths in the sorted series).
 fn histogram_peak(sorted: &[f64]) -> usize {
     let max = sorted[sorted.len() - 1];
     let n_edges = ((max + HIST_BIN_MS) / HIST_BIN_MS).ceil() as usize;
@@ -129,11 +129,11 @@ fn histogram_peak(sorted: &[f64]) -> usize {
     best
 }
 
-/// TINN: histogram tepesinin iki yanına üçgen oturtup en küçük karesel hatayı veren taban (M − N).
+/// TINN: base (M − N) of the triangle fitted to both sides of the histogram peak with the least squared error.
 ///
-/// Hata `E(N, M) = A(N) + B(M)` biçiminde ayrışır (sol kenar yalnız N'ye, sağ kenar yalnız M'ye bağlı),
-/// bu yüzden iki kenar ayrı ayrı aranır: O(B²) (eski tam arama O(B³) idi; sonuç aynı). Tepe, eşit
-/// yükseklikte ilk kutu (NeuroKit `argmax` gibi).
+/// The error separates as `E(N, M) = A(N) + B(M)` (the left edge depends only on N, the right only on M),
+/// so both edges are searched separately: O(B²) instead of the full O(B³) search, same result. The peak
+/// is the first bin of maximal height (as NeuroKit's `argmax`).
 fn tinn(hist: &[usize]) -> f64 {
     let len = hist.len();
     if len < 3 {
@@ -160,7 +160,7 @@ fn tinn(hist: &[usize]) -> f64 {
             best_n = (err, n);
         }
     }
-    // Sağ: B(m) = Σ_{peak<i<m} (v_i − h (m−i)/(m−peak))² + Σ_{i>=m} v²
+    // right: B(m) = Σ_{peak<i<m} (v_i − h (m−i)/(m−peak))² + Σ_{i>=m} v²
     let mut best_m = (f64::INFINITY, 0usize);
     let mut above: f64 = hist[peak + 1..].iter().map(|&v| sq(v)).sum();
     for m in (peak + 1)..len {
@@ -177,11 +177,11 @@ fn tinn(hist: &[usize]) -> f64 {
     (best_m.1 - best_n.1) as f64 * HIST_BIN_MS
 }
 
-/// Bütün zaman alanı metriklerini hesaplar. En az 3 aralık gerekir; azsa ya da girdide NaN/sonsuz
-/// değer varsa bütün alanlar NaN (panik yok).
+/// All time-domain metrics. Needs at least 3 intervals; with fewer, or with a NaN / infinite value, every
+/// field is NaN (no panic).
 ///
-/// HTI ve TINN histogramı 0'dan başlayan 7,8125 ms'lik ızgarayı kullanır (NeuroKit2 ile aynı kutular).
-/// TINN, dağılım [`MAX_TINN_BINS`] kutudan genişse NaN döner.
+/// HTI and TINN use the 7.8125 ms grid starting at 0 (the same bins as NeuroKit2). TINN is NaN if the
+/// spread exceeds [`MAX_TINN_BINS`] bins.
 pub fn time_domain(rri: &[f64]) -> TimeDomain {
     let nan = f64::NAN;
     if rri.len() < 3 || rri.iter().any(|x| !x.is_finite()) {
@@ -550,7 +550,7 @@ mod tests {
         assert!(t.tinn >= 0.0);
     }
 
-    /// Eski O(B³) tam arama; ayrıştırılmış O(B²) sürümle aynı sonucu vermeli.
+    /// The former full O(B³) search; the separated O(B²) version must give the same result.
     fn tinn_brute(hist: &[usize]) -> f64 {
         let peak_h = *hist.iter().max().unwrap();
         let peak = hist.iter().position(|&v| v == peak_h).unwrap();
@@ -686,7 +686,7 @@ mod tests {
 
     #[test]
     fn huge_rr_is_bounded() {
-        // tek bir 69 sn'lik RR (boşluk) TINN'i NaN yapar, süreyi patlatmaz
+        // a single 69 s RR (a gap) makes TINN NaN without blowing up the run time
         let mut v: Vec<f64> = (0..400).map(|i| 800.0 + (i as f64).sin() * 30.0).collect();
         v[100] = 69_000.0;
         let t0 = std::time::Instant::now();
