@@ -58,6 +58,10 @@ NONLINEAR = {
     "HRV_ApEn": "nonlinear.apen", "HRV_DFA_alpha1": "nonlinear.dfa_alpha1", "HRV_DFA_alpha2": "nonlinear.dfa_alpha2",
     "HRV_GI": "asymmetry.gi", "HRV_PI": "asymmetry.pi", "HRV_SD1d": "asymmetry.sd1d", "HRV_SD1a": "asymmetry.sd1a",
     "HRV_C1d": "asymmetry.c1d", "HRV_C1a": "asymmetry.c1a",
+    "HRV_SI": "asymmetry.slope_index", "HRV_AI": "asymmetry.area_index", "HRV_SD2d": "asymmetry.sd2d",
+    "HRV_SD2a": "asymmetry.sd2a", "HRV_C2d": "asymmetry.c2d", "HRV_C2a": "asymmetry.c2a",
+    "HRV_SDNNd": "asymmetry.sdnnd", "HRV_SDNNa": "asymmetry.sdnna", "HRV_Cd": "asymmetry.cd",
+    "HRV_Ca": "asymmetry.ca",
     "HRV_PIP": "fragmentation.pip", "HRV_IALS": "fragmentation.ials", "HRV_PSS": "fragmentation.pss",
     "HRV_PAS": "fragmentation.pas",
 }
