@@ -7,6 +7,11 @@ All notable changes to this crate. The format follows [Keep a Changelog](https:/
 - Python binding: `exclusion(positions, fs, alpha=None, physiological_rr_s=None)`, `concordance(positions,
   fs)`, `robust_z`, `rolling(days, values, window_days, min_periods, stat)`, `swc(reference, "sd"|"percent",
   k)`, `ewma`, `cusum`, `motion_context(xyz, reference=None)`. All are covered by the wheel smoke test.
+- `tools/mitdb_timing.py --gate-bsqi T`: leaves out beats in 10 s windows whose bSQI (live primary vs
+  secondary) is below `T` and reports the share of windows dropped. On 18 records, 0.8 gives median / mean
+  |RMSSD error| 0.32 % / 1.09 % (no gate: 0.34 % / 1.56 %), but drops up to 44 % of the windows on records
+  that were already accurate (231). A fixed bSQI gate is therefore not a library default; the threshold
+  belongs to the application.
 
 ## [0.9.16] - unreleased
 
