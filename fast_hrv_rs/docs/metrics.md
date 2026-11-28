@@ -7,7 +7,7 @@
 | Group | Metrics |
 |---|---|
 | Time domain | MeanNN, SDNN, RMSSD, lnRMSSD, SDSD, SDRMSSD, pNN50, pNN20, MedianNN, MadNN, IQRNN, Prc20NN, Prc80NN, MinNN, MaxNN, CVNN, CVSD, MeanHR, SDHR, HTI, TINN, Baevsky stress index (and √SI) |
-| Frequency domain: Welch on 4 Hz cubic-spline resampling (`frequency_domain`), Lomb–Scargle on the uneven beat times (`frequency_domain_lomb`), or NeuroKit2-compatible (`frequency_domain_neurokit`) | VLF, LF, HF, lnHF, total power, LF/HF, LFnu, HFnu, LF peak, HF peak |
+| Frequency domain: Welch on 4 Hz cubic-spline resampling (`frequency_domain`), Burg AR(16) on the same resampling (`frequency_domain_ar`), Lomb–Scargle on the uneven beat times (`frequency_domain_lomb`), or NeuroKit2-compatible (`frequency_domain_neurokit`) | VLF, LF, HF, lnHF, total power, LF/HF, LFnu, HFnu, LF peak, HF peak |
 | Nonlinear | SD1, SD2, SD1/SD2, S (ellipse area), CSI, CSI modified, CVI, SampEn, ApEn, DFA α1, DFA α2 |
 | Asymmetry | GI, PI, SD1d, SD1a, C1d, C1a |
 | Fragmentation (Costa 2017, NeuroKit2 definitions) | PIP, IALS, PSS, PAS |
@@ -17,6 +17,15 @@ valid intervals at their beat times (e.g. after the exclusion mode, or with shor
 filled in. Classical periodogram, density scaled so that a sine of amplitude A gives A²/2 (as Welch);
 grid step 1 / (5 · T) up to 0.5 Hz; same bands, minimum durations and outputs as Welch. The two estimators
 agree within ~15 % on gap-free series; compare values only within one method. About 0.7 ms per 5 min window.
+
+**Autoregressive (Burg) spectrum** (`frequency_domain_ar(rri, AR_ORDER, &opts)`): the same 4 Hz
+cubic-spline resampling, mean removal, bands and minimum durations as Welch, with a Burg AR model of order
+16 (Kubios HRV reports this estimate next to Welch; Laborde et al. 2017 ask to report the order).
+`burg(x, order)` gives the coefficients and noise variance (equal to NeuroKit2's `_signal_arma_burg` to
+~1e-15), `ar_psd` the one-sided density (integrates to the variance). On noisy RR the band powers agree with
+Welch within a few percent; on nearly noise-free periodic series the AR peaks get narrower than the
+0.001 Hz grid and band powers are overestimated, so prefer Welch there. NeuroKit2 0.3.0's
+`signal_psd(method="burg")` is 2× too large (the one-sided factor is applied twice); ratios are unaffected.
 
 **NeuroKit2-compatible frequency domain** (`frequency_domain_neurokit(rri)`) reproduces `nk.hrv_frequency`
 with its defaults: 100 Hz quadratic spline, Welch with Hann windows of half the series (FFT length

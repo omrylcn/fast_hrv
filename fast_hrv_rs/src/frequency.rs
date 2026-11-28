@@ -15,6 +15,8 @@
 
 use std::f64::consts::PI;
 
+use crate::error::HrvError;
+
 pub const RESAMPLE_HZ: f64 = 4.0;
 pub const VLF: (f64, f64) = (0.0033, 0.04);
 pub const LF: (f64, f64) = (0.04, 0.15);
@@ -507,6 +509,143 @@ pub fn frequency_domain_lomb(
     let floor = POWER_FLOOR_REL * mean_rr * mean_rr;
     let band = |b: (f64, f64), min_s: f64| -> f64 {
         if span < min_s {
+            return f64::NAN;
+        }
+        let p = band_power(&freqs, &psd, b);
+        if p <= floor { 0.0 } else { p }
+    };
+    let vlf = band(VLF, opts.min_duration_vlf_s);
+    let lf = band(LF, opts.min_duration_lf_s);
+    let hf = band(HF, opts.min_duration_hf_s);
+    bands_to_domain(&freqs, &psd, vlf, lf, hf)
+}
+
+// =============================================================================
+// Autoregressive (Burg) spectrum
+// =============================================================================
+
+/// Default AR model order: 16, as Kubios HRV and the recommendation to report AR orders of at least
+/// 16 for HRV (Boardman et al. 2002; Laborde et al. 2017).
+pub const AR_ORDER: usize = 16;
+
+/// Points of the AR spectrum between 0 and fs/2 (2049 → 0.00098 Hz steps at 4 Hz).
+pub const AR_GRID_POINTS: usize = 2049;
+
+/// Burg estimate of an AR model of fixed `order` for a (mean-removed) real series: returns the
+/// coefficients `a[1..=order]` of `x_t + a_1·x_{t−1} + … + a_p·x_{t−p} = e_t` and the driving-noise
+/// variance `rho`. Same recursion as NeuroKit2 `signal_psd(method="burg")` (Spectrum's `arburg`) with
+/// a fixed order (`order_criteria=None`). Errors: `order` of 0 or ≥ n − 1, non-finite input, or a
+/// non-positive prediction error (order too high for the data).
+pub fn burg(x: &[f64], order: usize) -> Result<(Vec<f64>, f64), HrvError> {
+    let n = x.len();
+    if order == 0 || order + 1 >= n {
+        return Err(HrvError::InvalidParameter("order"));
+    }
+    if x.iter().any(|v| !v.is_finite()) {
+        return Err(HrvError::NonFinite);
+    }
+    let mut rho = x.iter().map(|v| v * v).sum::<f64>() / n as f64;
+    let mut den = rho * 2.0 * n as f64;
+    let mut ef = x.to_vec(); // forward prediction error
+    let mut eb = x.to_vec(); // backward prediction error
+    let mut ar: Vec<f64> = Vec::with_capacity(order);
+    let mut temp = 1.0;
+    for k in 0..order {
+        // next reflection coefficient
+        let mut num = 0.0;
+        for j in k + 1..n {
+            num += ef[j] * eb[j - 1];
+        }
+        den = temp * den - ef[k] * ef[k] - eb[n - 1] * eb[n - 1];
+        let kp = -2.0 * num / den;
+        temp = 1.0 - kp * kp;
+        rho *= temp;
+        if !(rho.is_finite() && rho > 0.0) {
+            return Err(HrvError::InvalidParameter("order"));
+        }
+        // Levinson update of the coefficients
+        ar.push(kp);
+        if k > 0 {
+            for j in 0..k.div_ceil(2) {
+                let prev = ar[j];
+                ar[j] = prev + kp * ar[k - j - 1];
+                if j != k - j - 1 {
+                    ar[k - j - 1] += kp * prev;
+                }
+            }
+        }
+        // prediction errors, last to first
+        for j in (k + 1..n).rev() {
+            let prev = ef[j];
+            ef[j] = prev + kp * eb[j - 1];
+            eb[j] = eb[j - 1] + kp * prev;
+        }
+    }
+    Ok((ar, rho))
+}
+
+/// One-sided power spectral density of an AR model on `n_points` frequencies from 0 to fs/2:
+/// `2 · rho / fs / |1 + Σ a_k e^{−i2πfk/fs}|²` (not doubled at 0 and fs/2), so that its integral over
+/// [0, fs/2] is the process variance — the same scaling as [`welch`].
+pub fn ar_psd(ar: &[f64], rho: f64, fs: f64, n_points: usize) -> (Vec<f64>, Vec<f64>) {
+    let n_points = n_points.max(2);
+    let mut freqs = Vec::with_capacity(n_points);
+    let mut psd = Vec::with_capacity(n_points);
+    for i in 0..n_points {
+        let f = i as f64 * (fs / 2.0) / (n_points - 1) as f64;
+        let w = 2.0 * PI * f / fs;
+        let (mut re, mut im) = (1.0, 0.0);
+        for (k, a) in ar.iter().enumerate() {
+            let phase = w * (k + 1) as f64;
+            re += a * phase.cos();
+            im -= a * phase.sin();
+        }
+        let two_sided = rho / fs / (re * re + im * im);
+        let edge = i == 0 || i == n_points - 1;
+        freqs.push(f);
+        psd.push(if edge { two_sided } else { 2.0 * two_sided });
+    }
+    (freqs, psd)
+}
+
+/// [`frequency_domain_with`] with a Burg AR spectrum of the given `order` (default [`AR_ORDER`])
+/// instead of Welch: same 4 Hz cubic-spline resampling, mean removal, bands, minimum durations and
+/// outputs. Kubios HRV reports this estimate next to Welch (order 16). Values from AR and Welch are
+/// not interchangeable; compare within one method. NaN if the AR model cannot be fitted.
+pub fn frequency_domain_ar(rri: &[f64], order: usize, opts: &FrequencyOptions) -> FrequencyDomain {
+    if rri.len() < 10 || rri.iter().any(|r| !(r.is_finite() && *r > 0.0)) {
+        return FrequencyDomain::nan();
+    }
+    let record_s = rri.iter().sum::<f64>() / 1000.0;
+    let mut t = Vec::with_capacity(rri.len());
+    let mut acc = 0.0;
+    for &r in rri {
+        acc += r / 1000.0;
+        t.push(acc);
+    }
+    let duration = t[t.len() - 1] - t[0];
+    let min_any = opts
+        .min_duration_hf_s
+        .min(opts.min_duration_lf_s)
+        .min(opts.min_duration_vlf_s);
+    if record_s < min_any || duration * RESAMPLE_HZ < 2.0 {
+        return FrequencyDomain::nan();
+    }
+    let n = (duration * RESAMPLE_HZ).floor() as usize + 1;
+    let grid: Vec<f64> = (0..n).map(|i| t[0] + i as f64 / RESAMPLE_HZ).collect();
+    let mut resampled = cubic_spline(&t, rri, &grid);
+    let mean = resampled.iter().sum::<f64>() / resampled.len() as f64;
+    for v in resampled.iter_mut() {
+        *v -= mean;
+    }
+    let Ok((ar, rho)) = burg(&resampled, order) else {
+        return FrequencyDomain::nan();
+    };
+    let (freqs, psd) = ar_psd(&ar, rho, RESAMPLE_HZ, AR_GRID_POINTS);
+    let mean_rr = rri.iter().sum::<f64>() / rri.len() as f64;
+    let floor = POWER_FLOOR_REL * mean_rr * mean_rr;
+    let band = |b: (f64, f64), min_s: f64| -> f64 {
+        if record_s < min_s {
             return f64::NAN;
         }
         let p = band_power(&freqs, &psd, b);
