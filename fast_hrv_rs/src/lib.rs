@@ -31,6 +31,7 @@
 // Index loops are the clearest form for the DSP kernels here (several arrays indexed together).
 #![allow(clippy::needless_range_loop)]
 
+pub mod baseline;
 pub mod detect;
 pub mod detrend;
 pub mod ecg;

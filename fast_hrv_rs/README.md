@@ -35,6 +35,7 @@ flowchart LR
 | Artifacts | Kubios correction (NeuroKit2-identical) with a per-beat record of what changed, or an exclusion mode that drops intervals around ectopic beats instead of moving them; gap-aware segments | [artifacts.md](docs/artifacts.md) |
 | Metrics | time domain, frequency domain (Welch, Lomb–Scargle, NeuroKit2-compatible), Poincaré, entropy, DFA, asymmetry, fragmentation; smoothness-priors detrending | [metrics.md](docs/metrics.md) |
 | Context | breathing rate from ECG and an HF band centred on it, accelerometer activity and posture | [metrics.md](docs/metrics.md) |
+| Personal baseline | rolling mean / median / CV over calendar days, robust z, smallest worthwhile change, EWMA, CUSUM (statistics only; thresholds stay in the application) | [metrics.md](docs/metrics.md#personal-baseline-statistics) |
 | Window rules | minimum and recommended length for every metric, and a per-window verdict with reasons | [metrics.md](docs/metrics.md#per-window-report-what-may-be-shown) |
 
 Plain scalar `f64` code with no heavy dependencies: filters, FFT and splines are part of the crate, and nothing

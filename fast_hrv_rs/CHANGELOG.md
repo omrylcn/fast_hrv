@@ -2,6 +2,13 @@
 
 All notable changes to this crate. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.9] - unreleased
+
+- `baseline` module: personal-baseline statistics without policy. `ln_values`, calendar-day `rolling`
+  mean / median / CV with `min_periods`, `robust_z` (median / MAD), `swc` (`SdFraction`, `FixedPercent`)
+  and `normal_band`, `typical_error`, `ewma`, two-sided `cusum` with alarms, `mean_difference`
+  (reactivity / recovery), `baseline_status`. All policy parameters are required arguments.
+
 ## [0.9.8] - unreleased
 
 Fixes from an independent review of 0.9.5–0.9.7.

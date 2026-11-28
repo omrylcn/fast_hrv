@@ -117,3 +117,27 @@ samples: magnitude mean and SD, ENMO (van Hees et al. 2013), an activity class (
 gravity direction, tilt against a reference posture and a posture-change flag (first vs second half of the
 window). The default thresholds (0.02 g / 0.06 g SD, 30°) are conventions for a chest sensor at ~1 Hz, not
 validated cut-offs; gating rules belong to the application.
+
+## Personal baseline statistics
+
+`baseline` holds the statistics of a per-person normal range, without the policy. Days are calendar-day
+indices, so a missing day shortens nothing but the data.
+
+| Function | What it computes |
+|---|---|
+| `ln_values` | `ln(x)`, non-positive values missing |
+| `rolling(days, values, window_days, min_periods, Rolling::{Mean, Median, Cv})` | rolling statistic over the current day and the `window_days − 1` days before it |
+| `robust_z(x, reference)` | `(x − median) / (1.4826 · MAD)` |
+| `swc(reference, Swc::{SdFraction(k), FixedPercent(p)})`, `normal_band` | smallest worthwhile change and the band `mean ± SWC` |
+| `typical_error(test, retest)` | `SD(retest − test) / √2` (Hopkins 2000) |
+| `ewma(x, lambda)` | exponentially weighted moving average |
+| `cusum(z, k, h)` | two-sided tabular CUSUM with alarms |
+| `mean_difference(later, earlier)` | reactivity (task − baseline) and recovery (after − task) |
+| `baseline_status(days, values, last_day, window_days, min_days)` | `Building { have, need }` or `Ready { days }` |
+
+Every policy choice is a required argument with no default: window length, minimum days, SWC method and
+factor, EWMA weight, CUSUM slack and threshold. Typical practice: lnRMSSD from a 1–5 min morning or
+shift-start recording, a 7-day rolling mean with at least 3 valid days, SWC 0.5 × SD of the daily lnRMSSD
+(Plews; Buchheit 2014, who notes that no particular fraction is proven meaningful). EWMA and CUSUM are not
+validated on daily HRV for stress or fatigue; rolling-median baselines with CUSUM-type alarms come from
+resting heart rate studies (Alavi et al. 2022).
