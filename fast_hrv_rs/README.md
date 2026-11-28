@@ -5,8 +5,8 @@ Heart rate variability (HRV) from ECG, in Rust: from the raw signal to R peaks, 
 same.
 
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/speed-dark.svg">
-  <img alt="Full pipeline time, NeuroKit2 vs fast-hrv: 1 min ECG 32.6 ms vs 0.82 ms (40× faster), 5 min 406 ms vs 6.1 ms (66×), 30 min 12.8 s vs 95 ms (135×), 60 min 50.9 s vs 356 ms (143×)" src="docs/img/speed-light.svg" width="720">
+  <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/omrylcn/fast_hrv/main/fast_hrv_rs/docs/img/speed-dark.svg">
+  <img alt="Full pipeline time, NeuroKit2 vs fast-hrv: 1 min ECG 32.6 ms vs 0.82 ms (40× faster), 5 min 406 ms vs 6.1 ms (66×), 30 min 12.8 s vs 95 ms (135×), 60 min 50.9 s vs 356 ms (143×)" src="https://raw.githubusercontent.com/omrylcn/fast_hrv/main/fast_hrv_rs/docs/img/speed-light.svg" width="720">
 </picture>
 
 <sub>Cleaning, R peaks, Kubios correction and all HRV metrics on a 512 Hz synthetic ECG, one thread,
@@ -152,7 +152,8 @@ CPython 3.10–3.14.
 | `simd` | portable unrolled helpers; no CPU-specific instructions; off by default |
 | `parallel` | reserved, currently no effect |
 
-Rust 1.100.0 (`rust-toolchain.toml`), MSRV 1.85, edition 2024. Changes: [CHANGELOG.md](CHANGELOG.md).
+Rust 1.100.0 (`rust-toolchain.toml`), MSRV 1.85, edition 2024. Changes: [CHANGELOG.md](CHANGELOG.md);
+releases: [docs/releasing.md](docs/releasing.md).
 Capacity estimate for a live multi-user pipeline: [CAPACITY.md](CAPACITY.md) (Turkish).
 
 ## License
