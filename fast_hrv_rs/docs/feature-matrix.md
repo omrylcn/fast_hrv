@@ -24,14 +24,14 @@ documentation (versions and links below), checked on 2026-11-28. fast-hrv's colu
 | Freq: Lomb–Scargle | ✓ | ✓ | ✓ | ✓ | ✓ | ✗ | ✓ | ✗ |
 | Freq: AR (Burg / AR) | ✓ | ✓ | ✓ | ◐ | ✗ | ✗ | ✓ | ✗ |
 | Smoothness-priors detrending (Tarvainen 2002) | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ |
-| ULF / VHF bands | ✗ | ✓ | ✗ | ◐ | ✗ | ◐ | ◐ | ✗ |
+| ULF / VHF bands | ◐ | ✓ | ✗ | ◐ | ✗ | ◐ | ◐ | ✗ |
 | Poincaré SD1/SD2 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | SampEn, ApEn | ✓ | ✓ | ✓ | ◐ | ◐ | ✗ | ◐ | ✗ |
 | Multiscale / fuzzy / Shannon entropy | ✗ | ✓ | ◐ | ✗ | ✗ | ◐ | ◐ | ✗ |
 | DFA α1, α2 | ✓ | ✓ | ✓ | ✓ | ✗ | ✗ | ✓ | ✗ |
 | MFDFA, Higuchi/Katz, Lempel-Ziv | ✗ | ✓ | ◐ | ◐ | ✗ | ✗ | ◐ | ✗ |
 | RQA | ✗ | ✓ | ✓ | ✗ | ✗ | ✓ | ✓ | ✗ |
-| Heart rate asymmetry | ◐ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
+| Heart rate asymmetry | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | Heart rate fragmentation | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✗ | ✗ |
 | ECG-derived respiration | ✓ | ✓ | ✓ | ✗ | ✗ | ✗ | ✗ | ✓ |
 | RSA indices | ◐ | ✓ | ◐ | ✗ | ✗ | ✗ | ✗ | ✗ |
@@ -66,8 +66,9 @@ de-facto reference for published defaults.
 - **Freq: Lomb–Scargle**: on the uneven beat times, no interpolation
 - **Freq: AR (Burg / AR)**: Burg, order 16 (NeuroKit2-identical coefficients)
 - **Smoothness-priors detrending (Tarvainen 2002)**: opt-in; used by the Kubios-like preset
+- **ULF / VHF bands**: VHF (0.4–0.5 Hz) in every frequency method; no ULF (24 h recordings only)
 - **DFA α1, α2**: α1, α2
-- **Heart rate asymmetry**: GI, PI, SD1d/a, C1d/a
+- **Heart rate asymmetry**: GI, PI, slope and area index, SD1d/a, C1d/a, SD2d/a, C2d/a, SDNNd/a, Cd/Ca (NeuroKit2-identical)
 - **Heart rate fragmentation**: PIP, IALS, PSS, PAS
 - **ECG-derived respiration**: R-amplitude and RR modulation, accepted only when both agree
 - **RSA indices**: no RSA index; HF band centred on the measured breathing rate

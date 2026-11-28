@@ -142,6 +142,21 @@ pub struct AsymmetryResult {
     pub sd1a: f64,
     pub c1d: f64,
     pub c1a: f64,
+    /// Slope index (Yan 2017): share (%) of the phase-angle deviation from the identity line that
+    /// lies above it (decelerations). NeuroKit2 `HRV_SI` (not the Baevsky stress index).
+    pub slope_index: f64,
+    /// Area index (Yan 2017): the same with the sector areas (%). NeuroKit2 `HRV_AI`.
+    pub area_index: f64,
+    /// Long-term (SD2) and total (SDNN) variability split into decelerations and accelerations
+    /// (Piskorski & Guzik 2011), with their shares `c2d + c2a = cd + ca = 1`. NeuroKit2 `HRV_SD2d`…
+    pub sd2d: f64,
+    pub sd2a: f64,
+    pub c2d: f64,
+    pub c2a: f64,
+    pub sdnnd: f64,
+    pub sdnna: f64,
+    pub cd: f64,
+    pub ca: f64,
 }
 
 /// Compute Heart Rate Asymmetry metrics
@@ -157,6 +172,16 @@ pub fn compute_asymmetry(rri: &[f64]) -> AsymmetryResult {
             sd1a: f64::NAN,
             c1d: f64::NAN,
             c1a: f64::NAN,
+            slope_index: f64::NAN,
+            area_index: f64::NAN,
+            sd2d: f64::NAN,
+            sd2a: f64::NAN,
+            c2d: f64::NAN,
+            c2a: f64::NAN,
+            sdnnd: f64::NAN,
+            sdnna: f64::NAN,
+            cd: f64::NAN,
+            ca: f64::NAN,
         };
     }
 
@@ -206,6 +231,54 @@ pub fn compute_asymmetry(rri: &[f64]) -> AsymmetryResult {
         (0.5, 0.5)
     };
 
+    // Slope and area indices, long-term (SD2) and total (SDNN) asymmetry (NeuroKit2 definitions):
+    // x = RR_n, y = RR_n+1; distances to the line through the centroid perpendicular to the identity
+    // line give the long-term part; points on the identity line are split half and half.
+    let (x, y) = (&rri[..n], &rri[1..]);
+    let cx = x.iter().sum::<f64>() / n as f64;
+    let cy = y.iter().sum::<f64>() / n as f64;
+    let quarter = std::f64::consts::FRAC_PI_4; // atan(1)
+    let (mut th_all, mut th_dec, mut s_all, mut s_dec) = (0.0, 0.0, 0.0, 0.0);
+    let (mut l2_dec, mut l2_acc, mut l2_none) = (0.0, 0.0, 0.0);
+    for (&xi, &yi) in x.iter().zip(y) {
+        let theta = (quarter - (yi / xi).atan()).abs();
+        let area = 0.5 * theta * (xi * xi + yi * yi);
+        let d2 = ((xi - cx) + (yi - cy)).abs() / sqrt2;
+        th_all += theta;
+        s_all += area;
+        if yi - xi > 0.0 {
+            th_dec += theta;
+            s_dec += area;
+            l2_dec += d2 * d2;
+        } else if yi - xi < 0.0 {
+            l2_acc += d2 * d2;
+        } else {
+            l2_none += d2 * d2;
+        }
+    }
+    let ratio = |num: f64, den: f64| {
+        if den > 0.0 {
+            num / den * 100.0
+        } else {
+            f64::NAN
+        }
+    };
+    let dof = (n - 1) as f64;
+    let sd2d = (l2_dec / dof + 0.5 * l2_none / dof).sqrt();
+    let sd2a = (l2_acc / dof + 0.5 * l2_none / dof).sqrt();
+    let share = |a: f64, b: f64| {
+        let t = a * a + b * b;
+        if t > 0.0 {
+            (a * a / t, b * b / t)
+        } else {
+            (f64::NAN, f64::NAN)
+        }
+    };
+    let (c2d, c2a) = share(sd2d, sd2a);
+    let sdnnd = (0.5 * (sd1d * sd1d + sd2d * sd2d)).sqrt();
+    let sdnna = (0.5 * (sd1a * sd1a + sd2a * sd2a)).sqrt();
+    let (cd, ca) = share(sdnnd, sdnna);
+
     AsymmetryResult {
         gi,
         pi,
@@ -213,6 +286,16 @@ pub fn compute_asymmetry(rri: &[f64]) -> AsymmetryResult {
         sd1a,
         c1d,
         c1a,
+        slope_index: ratio(th_dec, th_all),
+        area_index: ratio(s_dec, s_all),
+        sd2d,
+        sd2a,
+        c2d,
+        c2a,
+        sdnnd,
+        sdnna,
+        cd,
+        ca,
     }
 }
 

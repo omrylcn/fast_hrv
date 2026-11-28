@@ -21,6 +21,9 @@ pub const RESAMPLE_HZ: f64 = 4.0;
 pub const VLF: (f64, f64) = (0.0033, 0.04);
 pub const LF: (f64, f64) = (0.04, 0.15);
 pub const HF: (f64, f64) = (0.15, 0.4);
+/// Very-high-frequency band (NeuroKit2 default). ULF (< 0.0033 Hz) is not computed: it needs 24 h
+/// recordings and a frequency resolution that short-term estimates do not have.
+pub const VHF: (f64, f64) = (0.4, 0.5);
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
@@ -29,6 +32,8 @@ pub struct FrequencyDomain {
     pub vlf: f64,
     pub lf: f64,
     pub hf: f64,
+    /// 0.4–0.5 Hz (ms²), NeuroKit2 `HRV_VHF`; same minimum duration as HF. Not part of `total_power`.
+    pub vhf: f64,
     /// VLF + LF + HF (ms²)
     pub total_power: f64,
     pub lf_hf: f64,
@@ -53,6 +58,7 @@ impl FrequencyDomain {
             vlf: n,
             lf: n,
             hf: n,
+            vhf: n,
             total_power: n,
             lf_hf: n,
             lnhf: n,
@@ -305,7 +311,9 @@ pub fn frequency_domain_with(rri: &[f64], opts: &FrequencyOptions) -> FrequencyD
     let vlf = band(VLF, opts.min_duration_vlf_s);
     let lf = band(LF, opts.min_duration_lf_s);
     let hf = band(HF, opts.min_duration_hf_s);
-    bands_to_domain(&freqs, &psd, vlf, lf, hf)
+    let mut out = bands_to_domain(&freqs, &psd, vlf, lf, hf);
+    out.vhf = band(VHF, opts.min_duration_hf_s);
+    out
 }
 
 pub(crate) fn bands_to_domain_pub(
@@ -362,6 +370,7 @@ fn bands_to_domain(freqs: &[f64], psd: &[f64], vlf: f64, lf: f64, hf: f64) -> Fr
         vlf,
         lf,
         hf,
+        vhf: f64::NAN,
         lnhf: if positive(hf) { hf.ln() } else { f64::NAN },
         total_power: vlf + lf + hf,
         lf_hf: if positive(hf) && lf.is_finite() {
@@ -517,7 +526,9 @@ pub fn frequency_domain_lomb(
     let vlf = band(VLF, opts.min_duration_vlf_s);
     let lf = band(LF, opts.min_duration_lf_s);
     let hf = band(HF, opts.min_duration_hf_s);
-    bands_to_domain(&freqs, &psd, vlf, lf, hf)
+    let mut out = bands_to_domain(&freqs, &psd, vlf, lf, hf);
+    out.vhf = band(VHF, opts.min_duration_hf_s);
+    out
 }
 
 // =============================================================================
@@ -654,7 +665,9 @@ pub fn frequency_domain_ar(rri: &[f64], order: usize, opts: &FrequencyOptions) -
     let vlf = band(VLF, opts.min_duration_vlf_s);
     let lf = band(LF, opts.min_duration_lf_s);
     let hf = band(HF, opts.min_duration_hf_s);
-    bands_to_domain(&freqs, &psd, vlf, lf, hf)
+    let mut out = bands_to_domain(&freqs, &psd, vlf, lf, hf);
+    out.vhf = band(VHF, opts.min_duration_hf_s);
+    out
 }
 
 #[cfg(test)]

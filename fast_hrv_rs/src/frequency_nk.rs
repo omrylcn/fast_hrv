@@ -19,7 +19,7 @@
 //! fast-hrv's definition `LF / (LF + HF)` (NeuroKit2's `LFn` is `LF / TP`). No minimum durations are
 //! applied, as in NeuroKit2: below ~180 s LF and LF/HF are not interpretable.
 
-use crate::frequency::{FrequencyDomain, HF, LF, VLF, bands_to_domain_pub, fft_pow2};
+use crate::frequency::{FrequencyDomain, HF, LF, VHF, VLF, bands_to_domain_pub, fft_pow2};
 use std::f64::consts::PI;
 
 /// Resampling rate of the RR series (Hz), NeuroKit2's `interpolation_rate` default.
@@ -71,7 +71,9 @@ pub fn frequency_domain_neurokit(rri: &[f64]) -> FrequencyDomain {
         }
         if p == 0.0 { f64::NAN } else { p }
     };
-    bands_to_domain_pub(&freqs, &psd, band(VLF), band(LF), band(HF))
+    let mut out = bands_to_domain_pub(&freqs, &psd, band(VLF), band(LF), band(HF));
+    out.vhf = band(VHF);
+    out
 }
 
 /// `scipy.interpolate.interp1d(x, y, kind="quadratic")` evaluated at `xs`, with the constant fill

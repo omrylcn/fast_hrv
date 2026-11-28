@@ -30,6 +30,11 @@ fn neurokit_frequency_parity() {
         assert!(rel < 1e-6, "{name}: LF/HF {} vs {want} ({rel:e})", nk.lf_hf);
         // VLF: compared when it carries power; on these simulated ECGs it is near zero (< 1e-4 of LF),
         // where the PSD values are rounding noise around the removed mean, so both must just be tiny
+        if let Some(w) = c["vhf_over_hf"].as_f64() {
+            let got = nk.vhf / nk.hf;
+            let rel = (got - w).abs() / w;
+            assert!(rel < 1e-6, "{name}: VHF/HF {got} vs {w} ({rel:e})");
+        }
         if let Some(w) = c["vlf_over_lf"].as_f64() {
             let got = nk.vlf / nk.lf;
             if w > 1e-3 {

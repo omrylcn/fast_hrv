@@ -7,9 +7,9 @@
 | Group | Metrics |
 |---|---|
 | Time domain | MeanNN, SDNN, RMSSD, lnRMSSD, SDSD, SDRMSSD, pNN50, pNN20, MedianNN, MadNN, MCVNN, IQRNN, Prc20NN, Prc80NN, MinNN, MaxNN, CVNN, CVSD, MeanHR, SDHR, HTI, TINN, SDANN1/2/5, SDNNI1/2/5 (NeuroKit2 segmentation), Baevsky stress index (and √SI) |
-| Frequency domain: Welch on 4 Hz cubic-spline resampling (`frequency_domain`), Burg AR(16) on the same resampling (`frequency_domain_ar`), Lomb–Scargle on the uneven beat times (`frequency_domain_lomb`), or NeuroKit2-compatible (`frequency_domain_neurokit`) | VLF, LF, HF, lnHF, total power, LF/HF, LFnu, HFnu, LF peak, HF peak |
+| Frequency domain: Welch on 4 Hz cubic-spline resampling (`frequency_domain`), Burg AR(16) on the same resampling (`frequency_domain_ar`), Lomb–Scargle on the uneven beat times (`frequency_domain_lomb`), or NeuroKit2-compatible (`frequency_domain_neurokit`) | VLF, LF, HF, VHF (0.4–0.5 Hz), lnHF, total power, LF/HF, LFnu, HFnu, LF peak, HF peak (no ULF: it needs 24 h) |
 | Nonlinear | SD1, SD2, SD1/SD2, S (ellipse area), CSI, CSI modified, CVI, SampEn, ApEn, DFA α1, DFA α2 |
-| Asymmetry | GI, PI, SD1d, SD1a, C1d, C1a |
+| Asymmetry (Guzik, Porta, Yan 2017, Piskorski & Guzik 2011; NeuroKit2 definitions) | GI, PI, slope index (NeuroKit2 `HRV_SI`), area index (`HRV_AI`), SD1d/a, C1d/a, SD2d/a, C2d/a, SDNNd/a, Cd/Ca |
 | Fragmentation (Costa 2017, NeuroKit2 definitions) | PIP, IALS, PSS, PAS |
 
 **Lomb–Scargle** (`frequency_domain_lomb(times_s, nn_ms, &opts)`) needs no interpolation: pass only the

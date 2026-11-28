@@ -2,6 +2,17 @@
 
 All notable changes to this crate. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.13] - unreleased
+
+- Asymmetry: slope index and area index (Yan 2017; NeuroKit2 `HRV_SI` / `HRV_AI`), SD2d/a, C2d/a, SDNNd/a,
+  Cd/Ca (Piskorski & Guzik 2011). Equal to NeuroKit2 to ≤ 1.1e-14. `Asymmetry` / `AsymmetryResult` gained
+  fields.
+- VHF band (0.4–0.5 Hz, `FrequencyDomain::vhf`) in Welch, AR, Lomb–Scargle and the NeuroKit2-compatible
+  mode, where VHF/HF equals NeuroKit2 to < 1e-6. ULF is deliberately not computed (24 h only).
+- `tools/neurokit_frequency_reference.py`: generator for `tests/fixtures/neurokit_frequency.json` (there
+  was none). The fixture was regenerated with pinned versions; its RR series differ from the old one in
+  rounding, so the ratios were re-derived.
+
 ## [0.9.12] - unreleased
 
 - Time domain: `mcvnn` (MadNN / MedianNN), `sdann1/2/5` and `sdnni1/2/5` with NeuroKit2's segmentation
