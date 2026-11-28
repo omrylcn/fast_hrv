@@ -2,6 +2,14 @@
 
 All notable changes to this crate. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.11] - unreleased
+
+- Burg autoregressive spectrum: `burg(x, order)` (coefficients and noise variance, equal to NeuroKit2's
+  `_signal_arma_burg` to ~1e-15; `tests/neurokit_burg.rs`, `tools/burg_reference.py`), `ar_psd` (one-sided
+  density that integrates to the variance) and `frequency_domain_ar(rri, order, opts)` with the same
+  resampling, bands and rules as Welch; `AR_ORDER` = 16 (Kubios). NeuroKit2 0.3.0's Burg PSD is 2× too
+  large (one-sided factor applied twice); documented, ratios unaffected.
+
 ## [0.9.10] - unreleased
 
 - Python binding: `hrv(rr)` (every catalogue metric), `metric_catalogue()`, `hrv_with_preset(rr, preset)`

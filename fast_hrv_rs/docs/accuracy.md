@@ -29,6 +29,7 @@ SciPy 1.18.1, NumPy 2.5.5, pandas 3.1.1.
 | Baevsky stress index | hand-computed (no NeuroKit2 equivalent; Kubios definitions without VLF detrending) | exact |
 | Breathing rate from ECG (2 × 120 s ECGSYN, 15/min) | `nk.ecg_simulate(method="ecgsyn")` respiratory component (`tools/respiration_reference.py`) | 5/6 windows valid, ≤ 0.7/min error; 1 rejected by the AM/FM agreement rule |
 | Lomb–Scargle periodogram (4 series, 120–600 s, with 0–10 % dropped intervals) | `astropy.timeseries.LombScargle(fit_mean=False, normalization="psd")` 8.0.3 (`tools/lomb_reference.py`) | ≤ 1e-9 of the peak |
+| Burg AR coefficients, noise variance and PSD (orders 4 and 16, 1200-sample series) | NeuroKit2 `_signal_arma_burg` / `_signal_psd_burg` (`tools/burg_reference.py`) | ≤ 4e-14 relative; NeuroKit2's PSD is 2× fast-hrv's (its one-sided factor is applied twice) |
 | Smoothness-priors detrending (λ 10 and 500) | `nk.signal_detrend(method="tarvainen2002")` | ≤ 7e-10 |
 | VLF, TINN, DFA α1/α2 | — | not comparable (different definitions; see `tests/neurokit_parity.rs`) |
 

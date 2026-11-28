@@ -78,8 +78,8 @@ pub use exclusion::{
 };
 pub use fragmentation::{Fragmentation, fragmentation};
 pub use frequency::{
-    FrequencyDomain, FrequencyOptions, band_power_rri, frequency_domain, frequency_domain_lomb,
-    frequency_domain_with, lomb_scargle, welch,
+    AR_ORDER, FrequencyDomain, FrequencyOptions, ar_psd, band_power_rri, burg, frequency_domain,
+    frequency_domain_ar, frequency_domain_lomb, frequency_domain_with, lomb_scargle, welch,
 };
 pub use frequency_nk::frequency_domain_neurokit;
 pub use gaps::{
