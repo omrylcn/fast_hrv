@@ -133,24 +133,39 @@ extremum can alternate between two nearly equal deflections.
 The adaptive memory resets at gaps, so `StreamDetector` and the windowed batch functions stay bit-identical
 (`tests/fiducial.rs`).
 
-Measured on 18 MIT-BIH Arrhythmia records on the live path (causal filter, `StreamDetector`), against the
-annotated beats ([`tools/mitdb_timing.py`](../tools/mitdb_timing.py), `--env FIDUCIAL=adaptive`):
+### Low-amplitude rescue (default since 0.9.14)
+
+The detector occasionally fires on a P wave or the QRS onset, 100–160 ms before R, where the ±50 ms
+refinement cannot reach R (MIT-BIH 119: 12 normal beats at ~2 % of the R amplitude). Each such beat corrupts
+two successive differences. `RefineConfig::rescue_ratio` (default 0.2, `RESCUE_RATIO`) moves a refined peak
+whose value is below 0.2 × the window's median peak value to the dominant extremum within ±150 ms, if that
+reaches the threshold and stays ≥ 200 ms from the neighbouring peaks. `None` turns it off. Streaming and
+batch stay identical.
+
+### Measured on MIT-BIH
+
+18 MIT-BIH Arrhythmia records on the live path (causal filter, `StreamDetector`), against the annotated
+beats, over consecutive conducted beats ([`tools/mitdb_timing.py`](../tools/mitdb_timing.py),
+`--env RESCUE=0.2 FIDUCIAL=adaptive`; data in `img/data/mitdb_fiducial.json`):
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="img/fiducial-dark.svg">
-  <img alt="Per-record RMSSD error, extremum vs adaptive fiducial: 109 from 145 % to 0.5 %, 108 from 10 % to 0.5 %, 111 from 31 % to 8 %; 119 and 105 unchanged; normal records stay below 1.5 %" src="img/fiducial-light.svg" width="720">
+  <img alt="Per-record RMSSD error, 0.9.13 default vs 0.9.14 default (low-amplitude rescue): 109 from 145 % to 0.4 %, 119 from 34.5 % to 0.4 %, 111 from 31 % to 4.5 %, 105 from 14.8 % to 11.8 %, 108 from 10.3 % to 6.6 %; no record worse" src="img/fiducial-light.svg" width="720">
 </picture>
 
-| Fiducial | median \|RMSSD error\| | mean | worst |
-|---|---|---|---|
-| Extremum | 0.54 % | 13.4 % | 145 % (109, LBBB) |
-| Adaptive | 0.40 % | 3.6 % | 34 % (119) |
-| Centroid everywhere | 0.56 % | 4.1 % | 46 % (119) |
+| Setting | median \|RMSSD error\| | mean | worst | mean F1 ±50 ms |
+|---|---|---|---|---|
+| Extremum, no rescue (0.9.13 default) | 0.54 % | 13.4 % | 145 % (109, LBBB) | 89.9 % |
+| **Extremum + rescue 0.2 (0.9.14 default)** | **0.34 %** | **1.6 %** | **11.8 % (105)** | 91.5 % |
+| Rescue 0.2 + `Fiducial::ADAPTIVE` | 0.38 % | 1.2 % | 11.8 % (105) | 94.6 % |
+| Adaptive, no rescue | 0.40 % | 3.6 % | 34 % (119) | 93.3 % |
+| Centroid everywhere, no rescue | 0.56 % | 4.1 % | 46 % (119) | — |
 
-The adaptive point is at most 0.75 points worse than the extremum on records with narrow QRS. Records 119
-and 105 do not change: their error comes from frequent ventricular ectopy and noise, not from the fiducial.
+Rescue 0.2 made no record worse and improved seven (119, 109, 111, 108, 105, 203, 231); 0.3 made 105 worse.
+Adding the adaptive fiducial lowers the mean further (wide QRS: 108, 111, 118) but is up to ~1 point worse
+on 124, 203 and 231, so it stays opt-in. 105 (noise) is the remaining outlier.
+
 Live peaks on records with a normal QRS are about 8–14 ms late through the causal filter (constant per
 record, so RR is unaffected). The centroid lies up to ~17 ms after the extremum on wide complexes (109). That
 offset is constant while one method is used; where the adaptive decision switches (start of a segment, a
-change of QRS shape), the one RR interval across the switch steps by it. `Fiducial::Extremum` stays the default; switching
-the default is a separate decision.
+change of QRS shape), the one RR interval across the switch steps by it.

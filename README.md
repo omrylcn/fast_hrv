@@ -75,9 +75,9 @@ print(result["stats"]["rmssd_ms"])
 ## Accuracy
 
 Agreement with NeuroKit2 on the same input is tested in CI (`fast_hrv_rs/tests/`). On annotated real ECG
-(MIT-BIH Arrhythmia, 18 records), the live detector's median RMSSD error is 0.5 % against the annotated
-beats with the default fiducial point and 0.4 % with the adaptive one; the mean falls from 13 % to 3.6 %,
-because the adaptive point fixes the large errors on bundle branch blocks. Validation against a reference device
+(MIT-BIH Arrhythmia, 18 records), the live detector's median RMSSD error is 0.34 % against the annotated
+beats (mean 1.6 %, worst record 11.8 %); the optional adaptive fiducial lowers the mean to 1.2 % on bundle
+branch blocks. Validation against a reference device
 in the field is not claimed yet. Details: [fast_hrv_rs/docs/accuracy.md](fast_hrv_rs/docs/accuracy.md).
 
 ## Repository layout

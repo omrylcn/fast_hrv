@@ -360,7 +360,13 @@ impl StreamDetector {
                 2.0 * half_window_s
             }
         };
-        let shift = 2.0 * (cfg.dual.refine.half_window_s + fiducial_shift);
+        // the low-amplitude rescue can move a peak by up to 150 ms
+        let rescue_shift = if cfg.dual.refine.rescue_ratio.is_some() {
+            0.15
+        } else {
+            0.0
+        };
+        let shift = 2.0 * (cfg.dual.refine.half_window_s + fiducial_shift + rescue_shift);
         let spacing = |refractory_s: f64| ((refractory_s - shift) * fs).floor();
         let primary_cap = Dedup::capacity(w, dedup, spacing(cfg.dual.elgendi.refractory_s));
         let secondary_cap = if cfg.secondary {

@@ -428,6 +428,17 @@ pub struct RefineConfig {
     /// validates it). Missing in older serialised configs: defaults to `Extremum`.
     #[cfg_attr(feature = "serde", serde(default))]
     pub fiducial: Fiducial,
+    /// Low-amplitude rescue: a refined peak whose value (with the window's polarity) is below
+    /// `ratio` × the median of the window's refined peaks is moved to the dominant extremum within
+    /// ±150 ms, if that extremum reaches the same threshold and stays ≥ 200 ms from the neighbouring
+    /// peaks. Catches detections on a P wave or the QRS onset that the ±`half_window_s` search cannot
+    /// reach (MIT-BIH 119: 12 normal beats placed 117–157 ms early at ~2 % of the R amplitude).
+    /// Needs ≥ 3 peaks in the window. Default `Some(0.2)` ([`RESCUE_RATIO`]); `None` turns it off.
+    /// On 18 MIT-BIH records (`tools/mitdb_timing.py`) 0.2 changed no record for the worse and
+    /// improved seven: median |RMSSD error| 0.54 % → 0.34 %, mean 13.4 % → 1.6 %, worst 145 % → 11.8 %
+    /// (119: +34 % → −0.4 %, 109: +145 % → +0.4 %, 111: +31 % → +4.5 %); 0.3 made 105 worse.
+    #[cfg_attr(feature = "serde", serde(default = "default_rescue_ratio"))]
+    pub rescue_ratio: Option<f64>,
 }
 
 /// Fiducial point of each beat (see [`RefineConfig::fiducial`]).
@@ -503,6 +514,7 @@ impl Default for RefineConfig {
             interpolate: true,
             smoothing_hz: None,
             fiducial: Fiducial::Extremum,
+            rescue_ratio: Some(RESCUE_RATIO),
         }
     }
 }
@@ -641,6 +653,12 @@ pub fn refine_peaks(
         };
         pairs.push((i, i as f64 + delta));
     }
+    if let Some(ratio) = cfg.rescue_ratio {
+        if !(ratio.is_finite() && ratio > 0.0 && ratio < 1.0) {
+            return Err(HrvError::InvalidParameter("rescue_ratio"));
+        }
+        rescue_low_amplitude(signal, fs, &mut pairs, ratio, value, cfg.interpolate);
+    }
     // Refined windows of increasing candidates can cross; keep the output sorted and unique.
     pairs.sort_by_key(|p| p.0);
     pairs.dedup_by_key(|p| p.0);
@@ -649,6 +667,70 @@ pub fn refine_peaks(
         out.positions.push(p);
     }
     Ok(out)
+}
+
+/// Default [`RefineConfig::rescue_ratio`].
+pub const RESCUE_RATIO: f64 = 0.2;
+
+#[cfg(feature = "serde")]
+fn default_rescue_ratio() -> Option<f64> {
+    Some(RESCUE_RATIO)
+}
+
+/// See [`RefineConfig::rescue_ratio`]. `pairs` are (index, position) of the refined peaks.
+fn rescue_low_amplitude(
+    signal: &[f64],
+    fs: f64,
+    pairs: &mut [(usize, f64)],
+    ratio: f64,
+    value: impl Fn(f64) -> f64,
+    interpolate: bool,
+) {
+    if pairs.len() < 3 {
+        return;
+    }
+    let mut amps: Vec<f64> = pairs.iter().map(|p| value(signal[p.0])).collect();
+    amps.sort_by(f64::total_cmp);
+    let median = amps[amps.len() / 2];
+    if median.is_nan() || median <= 0.0 {
+        return;
+    }
+    let threshold = ratio * median;
+    let n = signal.len();
+    let reach = (0.15 * fs).round() as usize;
+    let gap = (0.2 * fs).round() as usize;
+    // neighbours in position order (the refined pairs are not sorted yet)
+    let mut order: Vec<usize> = (0..pairs.len()).collect();
+    order.sort_by_key(|&k| pairs[k].0);
+    let original: Vec<usize> = pairs.iter().map(|p| p.0).collect();
+    for (rank, &k) in order.iter().enumerate() {
+        let i = original[k];
+        if value(signal[i]) >= threshold {
+            continue;
+        }
+        let mut lo = i.saturating_sub(reach);
+        // inclusive bounds (as `argmax_by`)
+        let mut hi = (i + reach).min(n - 1);
+        if rank > 0 {
+            lo = lo.max(original[order[rank - 1]] + gap);
+        }
+        if rank + 1 < order.len() {
+            hi = hi.min(original[order[rank + 1]].saturating_sub(gap));
+        }
+        if hi <= lo {
+            continue;
+        }
+        let j = argmax_by(signal, lo, hi, &value);
+        if value(signal[j]) < threshold {
+            continue;
+        }
+        let delta = if interpolate && j > 0 && j + 1 < n {
+            parabolic_offset(value(signal[j - 1]), value(signal[j]), value(signal[j + 1]))
+        } else {
+            0.0
+        };
+        pairs[k] = (j, j as f64 + delta);
+    }
 }
 
 // =============================================================================

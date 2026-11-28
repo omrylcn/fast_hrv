@@ -109,8 +109,9 @@ the values.
   metrics are identical to ≤ 3.3e-14 relative; `frequency_domain_neurokit` reproduces `nk.hrv_frequency` LF/HF
   to ≤ 3e-13. The default frequency method follows Task Force / Kubios practice and differs from NeuroKit2 by
   a few percent. Full table: [accuracy.md](docs/accuracy.md).
-- **On annotated real ECG** (MIT-BIH Arrhythmia, 18 records, live path): median RMSSD error 0.5 % against
-  the annotated beats with the default fiducial, 0.4 % with `Fiducial::ADAPTIVE` (mean 13 % → 3.6 %), which fixes the large
+- **On annotated real ECG** (MIT-BIH Arrhythmia, 18 records, live path): median RMSSD error 0.34 % against
+  the annotated beats (mean 1.6 %, worst 11.8 %) with the default low-amplitude rescue, which fixes detections on
+  P waves; `Fiducial::ADAPTIVE` brings the mean to 1.2 % and fixes the large
   errors on bundle branch blocks ([detection.md](docs/detection.md#fiducial-point-which-point-of-the-qrs-is-reported)).
 - **Not claimed:** agreement with a reference device (chest strap, Holter) in the field. Matching NeuroKit2
   shows the methods are implemented as specified, not that a wearable recording is measured correctly.

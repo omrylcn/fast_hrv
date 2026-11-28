@@ -77,18 +77,18 @@ def fiducial(t, name):
     fig.patch.set_facecolor(t["bg"])
     style(ax, t)
     for y, rec in enumerate(recs):
-        a, b = err["extremum"][rec], err["adaptive"][rec]
+        a, b = err["extremum"][rec], err["rescue"][rec]
         ax.plot([a, b], [y, y], color=t["grid"], linewidth=2, zorder=1)
         ax.scatter([a], [y], s=48, color=t["s2"], zorder=2, edgecolors=t["bg"], linewidths=1.5,
-                   label="extremum (default)" if y == 0 else None)
+                   label="0.9.13 default (extremum)" if y == 0 else None)
         ax.scatter([b], [y], s=48, color=t["s1"], zorder=3, edgecolors=t["bg"], linewidths=1.5,
-                   label="Fiducial::ADAPTIVE" if y == 0 else None)
+                   label="0.9.14 default (low-amplitude rescue)" if y == 0 else None)
         if a > 5:
-            note = f"{a:.1f} % → {b:.1f} %" if abs(a - b) > 0.5 else f"{a:.1f} %, unchanged (ectopy / noise)"
+            note = f"{a:.1f} % → {b:.1f} %" if abs(a - b) > 0.5 else f"{a:.1f} %, unchanged"
             ax.text(max(a, b) * 1.35, y, note, va="center", color=t["fg"], fontsize=9)
     ax.set_xscale("log")
-    ax.set_xlim(0.02, 2000)
-    ax.set_xticks([0.1, 1, 10, 100])
+    ax.set_xlim(0.005, 2000)
+    ax.set_xticks([0.01, 0.1, 1, 10, 100])
     ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f"{v:g} %"))
     ax.xaxis.set_minor_locator(matplotlib.ticker.NullLocator())
     ax.set_yticks(range(len(recs)))

@@ -325,3 +325,84 @@ fn serde_names_and_older_configs() {
         assert_eq!(serde_json::to_value(p).unwrap(), p.name());
     }
 }
+
+#[test]
+fn low_amplitude_rescue_moves_a_p_wave_detection_to_r() {
+    use fast_hrv::detect::refine_peaks;
+    // clean beats every 0.8 s: P wave (0.15) 140 ms before a tall R (1.0)
+    let n = (20.0 * FS) as usize;
+    let mut x = vec![0.0; n];
+    let beats: Vec<f64> = (0..23).map(|k| 0.6 + 0.8 * k as f64).collect();
+    for &b in &beats {
+        for (i, xi) in x.iter_mut().enumerate() {
+            let t = i as f64 / FS - b;
+            *xi += (-0.5 * (t / 0.009).powi(2)).exp()
+                + 0.15 * (-0.5 * ((t + 0.14) / 0.02).powi(2)).exp();
+        }
+    }
+    // candidates at every R, except beat 10 whose candidate sits on its P wave
+    let mut cands: Vec<usize> = beats.iter().map(|b| (b * FS).round() as usize).collect();
+    cands[10] = ((beats[10] - 0.14) * FS).round() as usize;
+    let off = RefineConfig {
+        rescue_ratio: None,
+        ..RefineConfig::default()
+    };
+    let plain = refine_peaks(&x, FS, &cands, &off).unwrap();
+    let r10 = beats[10] * FS;
+    assert!(
+        (plain.positions[10] - r10).abs() > 0.1 * FS,
+        "without rescue it stays on the P wave"
+    );
+    let rescued = refine_peaks(
+        &x,
+        FS,
+        &cands,
+        &RefineConfig {
+            rescue_ratio: Some(0.3),
+            ..RefineConfig::default()
+        },
+    )
+    .unwrap();
+    assert!(
+        (rescued.positions[10] - r10).abs() < 1.0,
+        "{} vs {r10}",
+        rescued.positions[10]
+    );
+    // the other beats are untouched
+    for k in (0..beats.len()).filter(|&k| k != 10) {
+        assert_eq!(rescued.positions[k].to_bits(), plain.positions[k].to_bits());
+    }
+    assert!(
+        refine_peaks(
+            &x,
+            FS,
+            &cands,
+            &RefineConfig {
+                rescue_ratio: Some(1.5),
+                ..RefineConfig::default()
+            }
+        )
+        .is_err()
+    );
+}
+
+#[test]
+fn stream_equals_batch_with_rescue() {
+    let (raw, _) = synth(75.0, 21, false);
+    let clean = ecg_clean_causal(&raw, FS, &EcgFilterConfig::default()).unwrap();
+    let wc = WindowConfig::default();
+    let mut dual = dual_with(Fiducial::ADAPTIVE);
+    dual.refine.rescue_ratio = Some(0.2);
+    for start in [0u64, 4321] {
+        let batch = dual_detect_windowed(&clean, FS, start, &wc, &dual).unwrap();
+        for packet in [1usize, 33, 5000] {
+            let live = stream(&clean, start, dual, packet, &[]);
+            let pos: Vec<f64> = live.primary.iter().map(|p| p.position).collect();
+            assert_eq!(
+                bits(&pos),
+                bits(&batch.primary),
+                "start {start} packet {packet}"
+            );
+        }
+    }
+}
