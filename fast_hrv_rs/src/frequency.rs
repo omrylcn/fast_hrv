@@ -226,7 +226,7 @@ fn band_peak(freqs: &[f64], psd: &[f64], (lo, hi): (f64, f64)) -> f64 {
 ///
 /// These defaults are **technical lower limits** (below them the band cannot be estimated), not
 /// recommended analysis lengths: for interpretable LF and LF/HF use ≥ 180 s at the very least and
-/// ≥ 300 s when reporting or comparing them (see the README, "Minimum data").
+/// ≥ 300 s when reporting or comparing them (see `docs/metrics.md`, "Minimum data").
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct FrequencyOptions {
     pub min_duration_hf_s: f64,

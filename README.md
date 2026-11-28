@@ -9,7 +9,7 @@ that match NeuroKit2 where the methods are the same, at a fraction of the time.
 </picture>
 
 <sub>Cleaning, R peaks, Kubios correction and all HRV metrics on a 512 Hz synthetic ECG, one thread,
-NeuroKit2 0.3.0 vs the Rust crate 0.9.1 (Intel i7-9700K). Same R peaks; RMSSD, SDNN and SampEn equal to
+NeuroKit2 0.3.0 vs the Rust crate 0.9.1 (Intel i7-9700K). R peaks within 2 samples; RMSSD, SDNN and SampEn equal to
 &lt; 1e-14. Reproduce: `OMP_NUM_THREADS=1 python fast_hrv_rs/tools/neurokit_benchmark.py --minutes 1 5 30 60`.</sub>
 
 ## Three ways to use it
@@ -74,8 +74,9 @@ print(result["stats"]["rmssd_ms"])
 ## Accuracy
 
 Agreement with NeuroKit2 on the same input is tested in CI (`fast_hrv_rs/tests/`). On annotated real ECG
-(MIT-BIH Arrhythmia, 18 records), the live detector's median RMSSD error is 0.7 % against the annotated
-beats with the default fiducial point and 0.4 % with the adaptive one. Validation against a reference device
+(MIT-BIH Arrhythmia, 18 records), the live detector's median RMSSD error is 0.5 % against the annotated
+beats with the default fiducial point and 0.4 % with the adaptive one; the mean falls from 13 % to 3.6 %,
+because the adaptive point fixes the large errors on bundle branch blocks. Validation against a reference device
 in the field is not claimed yet. Details: [fast_hrv_rs/docs/accuracy.md](fast_hrv_rs/docs/accuracy.md).
 
 ## Repository layout

@@ -17,6 +17,7 @@ import argparse
 import json
 import math
 import os
+import statistics
 import subprocess
 import tempfile
 
@@ -90,8 +91,8 @@ def main():
                   f"jitter {s['jitter_rms_ms']:.2f} ms  RMSSD {s['rmssd_live_ms']:.2f} vs {s['rmssd_reference_ms']:.2f} ms ({err:+.2f} %)",
                   flush=True)
     errs = sorted(abs(100 * (s["rmssd_live_ms"] / s["rmssd_reference_ms"] - 1)) for s in rows)
-    print(f"median |RMSSD error| {errs[len(errs) // 2]:.2f} %, mean {sum(errs) / len(errs):.2f} %, median jitter "
-          f"{sorted(s['jitter_rms_ms'] for s in rows)[len(rows) // 2]:.2f} ms over {len(rows)} records")
+    print(f"median |RMSSD error| {statistics.median(errs):.2f} %, mean {statistics.mean(errs):.2f} %, median jitter "
+          f"{statistics.median(s['jitter_rms_ms'] for s in rows):.2f} ms over {len(rows)} records")
     if a.out:
         json.dump({"env": a.env, "rows": rows}, open(a.out, "w"), indent=1)
 

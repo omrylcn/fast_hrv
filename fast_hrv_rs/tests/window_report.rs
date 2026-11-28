@@ -103,3 +103,21 @@ fn breathing_rules() {
     let normal = window_report(&r, &ctx(15.0));
     assert_eq!(normal.get("lf_hf").unwrap().verdict, Verdict::Valid);
 }
+
+#[test]
+fn length_dependent_metrics_warn_below_recommended_length() {
+    let short = window_report_rri(&rr(60.0), &[], None);
+    let m = short.get("sdnn").unwrap();
+    assert_eq!(m.verdict, Verdict::Warning, "{m:?}");
+    assert!(m.reasons.contains(&"below_recommended_length"));
+    // RMSSD is not length-dependent in this sense: no such warning at 60 s
+    assert!(
+        !short
+            .get("rmssd")
+            .unwrap()
+            .reasons
+            .contains(&"below_recommended_length")
+    );
+    let long = window_report_rri(&rr(310.0), &[], None);
+    assert_eq!(long.get("sdnn").unwrap().verdict, Verdict::Valid);
+}

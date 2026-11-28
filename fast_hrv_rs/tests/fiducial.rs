@@ -245,3 +245,83 @@ fn adaptive_memory_resets_at_gaps_like_batch_per_segment() {
         assert_eq!(bits(&tail), bits(&narrow_ext.primary));
     }
 }
+
+#[test]
+fn invalid_fiducial_parameters_are_errors_not_panics() {
+    use fast_hrv::HrvError;
+    use fast_hrv::detect::{ambiguous_morphology, energy_centroids};
+    let (raw, _) = synth(20.0, 1, false);
+    let clean = ecg_clean_causal(&raw, FS, &EcgFilterConfig::default()).unwrap();
+    let wc = WindowConfig::default();
+    for (fid, name) in [
+        (
+            Fiducial::Centroid { half_window_s: 0.0 },
+            "fiducial.half_window_s",
+        ),
+        (
+            Fiducial::Centroid {
+                half_window_s: 1e300,
+            },
+            "fiducial.half_window_s",
+        ),
+        (
+            Fiducial::Adaptive {
+                ratio: 0.0,
+                memory_windows: 6,
+                half_window_s: 0.08,
+            },
+            "fiducial.ratio",
+        ),
+        (
+            Fiducial::Adaptive {
+                ratio: 0.4,
+                memory_windows: 0,
+                half_window_s: 0.08,
+            },
+            "fiducial.memory_windows",
+        ),
+    ] {
+        let dual = dual_with(fid);
+        assert_eq!(
+            dual_detect_windowed(&clean, FS, 0, &wc, &dual).unwrap_err(),
+            HrvError::InvalidParameter(name)
+        );
+        let cfg = StreamConfig {
+            dual,
+            ..StreamConfig::default()
+        };
+        assert_eq!(
+            StreamDetector::new(FS, 0, cfg).unwrap_err(),
+            HrvError::InvalidParameter(name)
+        );
+    }
+    // the public helpers on their own: no panic on a very low rate or a huge window
+    let sig: Vec<f64> = (0..40).map(|i| (i as f64).sin()).collect();
+    assert_eq!(
+        ambiguous_morphology(&sig, 5.0, &[10.0, 20.0, 30.0], 0.4),
+        None
+    );
+    let c = energy_centroids(&sig, 5.0, &[10.0, 20.0], 1e300);
+    assert_eq!(c.len(), 2);
+}
+
+#[cfg(feature = "serde")]
+#[test]
+fn serde_names_and_older_configs() {
+    use fast_hrv::Preset;
+    // a RefineConfig written before `fiducial` existed still loads, as Extremum
+    let mut v = serde_json::to_value(RefineConfig::default()).unwrap();
+    v.as_object_mut().unwrap().remove("fiducial");
+    let r: RefineConfig = serde_json::from_value(v).unwrap();
+    assert_eq!(r.fiducial, Fiducial::Extremum);
+    assert_eq!(
+        serde_json::to_value(Fiducial::Extremum).unwrap(),
+        "extremum"
+    );
+    let a = serde_json::to_value(Fiducial::ADAPTIVE).unwrap();
+    assert!(a.get("adaptive").is_some(), "{a}");
+    // the serialised preset name equals Preset::name() / Provenance.preset
+    for p in [Preset::TaskForce, Preset::KubiosLike, Preset::NeuroKit] {
+        assert_eq!(serde_json::to_value(p).unwrap(), p.name());
+    }
+}

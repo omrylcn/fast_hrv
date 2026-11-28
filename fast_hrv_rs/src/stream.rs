@@ -44,7 +44,7 @@
 //! [`crate::gaps::split_at_gaps`] / [`crate::gaps::rri_with_gaps`] on the emitted indices.
 
 use crate::detect::{
-    DualConfig, FiducialMemory, RefinedPeaks, WindowConfig, detect_windowed, dual_detect,
+    DualConfig, Fiducial, FiducialMemory, RefinedPeaks, WindowConfig, detect_windowed, dual_detect,
     elgendi_peaks, refine_peaks,
 };
 use crate::error::HrvError;
@@ -352,8 +352,15 @@ impl StreamDetector {
         let cap = usize::try_from(w + 2 * m).map_err(|_| HrvError::InvalidParameter("window_s"))?;
         let dedup = cfg.window.dedup_s * fs;
         // Detections of one detector are at least its refractory period apart (NeuroKit2 method:
-        // 0.3 s minimum delay); the refinement moves each by at most its half window.
-        let shift = 2.0 * cfg.dual.refine.half_window_s;
+        // 0.3 s minimum delay); the refinement moves each by at most its half window, a centroid
+        // fiducial by at most twice its own (two passes).
+        let fiducial_shift = match cfg.dual.refine.fiducial {
+            Fiducial::Extremum => 0.0,
+            Fiducial::Centroid { half_window_s } | Fiducial::Adaptive { half_window_s, .. } => {
+                2.0 * half_window_s
+            }
+        };
+        let shift = 2.0 * (cfg.dual.refine.half_window_s + fiducial_shift);
         let spacing = |refractory_s: f64| ((refractory_s - shift) * fs).floor();
         let primary_cap = Dedup::capacity(w, dedup, spacing(cfg.dual.elgendi.refractory_s));
         let secondary_cap = if cfg.secondary {

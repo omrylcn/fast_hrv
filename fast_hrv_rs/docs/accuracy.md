@@ -5,7 +5,7 @@
 ## Accuracy
 
 Checked in `cargo test` against reference values generated at development time with SciPy and NeuroKit2
-(`tools/*.py`; the versions are recorded in each JSON file under `tests/data/`). All test data is synthetic
+(`tools/*.py`; the versions are recorded in each JSON file under `tests/data/` and `tests/fixtures/`). All test data is synthetic
 (formulas or `nk.ecg_simulate`); no real recordings are used. Current references: NeuroKit2 0.3.0,
 SciPy 1.18.1, NumPy 2.5.5, pandas 3.1.1.
 

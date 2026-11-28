@@ -2,6 +2,34 @@
 
 All notable changes to this crate. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.8] - unreleased
+
+Fixes from an independent review of 0.9.5–0.9.7.
+
+- Repository: build artifacts that were committed by mistake in 0.9.7 (`fast_hrv_rs/target-wr/`) are
+  removed; `.gitignore` covers every `target*/` directory.
+- `detrend::smoothness_priors`: `lambda` above `MAX_LAMBDA` (1e6) is now `InvalidParameter("lambda")`;
+  before, λ ≥ ~1e8 returned `Ok` with all values NaN and λ ~1e7 a trend wrong by several ms. Pivots that
+  are not positive and non-finite results are errors too.
+- `Fiducial` parameters are validated (`Fiducial::validate`, called by `refine_peaks` and therefore by
+  the windowed functions and `StreamDetector::new`); `ambiguous_morphology` returns `None` below 25 Hz
+  instead of panicking; `energy_centroids` no longer overflows on a huge window. The streaming
+  de-duplication bound accounts for the centroid's shift.
+- Serde: `RefineConfig::fiducial` defaults to `Extremum` when missing (configs written by 0.9.6 load
+  again); `Fiducial` serialises in snake_case (`"extremum"`, `{"adaptive": {…}}`); `Preset::NeuroKit`
+  serialises as `"neurokit"`, equal to `Preset::name()`.
+- `window_report`: new warning `below_recommended_length` for length-dependent metrics (SDNN, CVNN,
+  SDRMSSD, SD2, total power, VLF, HTI, TINN) shorter than their `recommended_s`.
+- Documentation: the MIT-BIH medians were the upper middle value, not the median; corrected
+  (`tools/mitdb_timing.py` now uses `statistics.median`): extremum 0.54 %, adaptive 0.40 %, centroid
+  0.56 %. Live-path delay 8–14 ms (not 11–14), centroid offset up to ~17 ms, and the RR step where the
+  adaptive decision switches is now documented. `KubiosLike`: the detrending cut-off on the per-beat
+  series is ≈ 0.009–0.011 Hz, not the 0.035 Hz quoted for a 4 Hz series. LF's strict length is
+  effectively its 120 s technical minimum (the 90 s study value is below it). Smaller fixes in the
+  window-report table, links and wording.
+- Compatibility: the new public fields of 0.9.6 (`FrequencyOptions::welch_segment_s`) and 0.9.7
+  (`RefineConfig::fiducial`) break struct literals without `..Default::default()`.
+
 ## [0.9.7] - unreleased
 
 - `RefineConfig::fiducial` (`Fiducial::{Extremum (default), Centroid, Adaptive}`): which point of the
@@ -10,7 +38,7 @@ All notable changes to this crate. The format follows [Keep a Changelog](https:/
   branch blocks) and the extremum otherwise, decided by the majority of the last 6 windows of the
   segment; the memory resets at gaps, so `StreamDetector` stays bit-identical to the batch functions.
   MIT-BIH, 18 records (`tools/mitdb_timing.py --env FIDUCIAL=adaptive`): median |RMSSD error|
-  0.68 % → 0.42 %, mean 13.4 % → 3.6 %. Opt-in; the default is unchanged.
+  0.54 % → 0.40 %, mean 13.4 % → 3.6 % (median corrected in 0.9.8; first published as 0.68 % → 0.42 %). Opt-in; the default is unchanged.
 - `detect::energy_centroids`, `detect::ambiguous_morphology`, `detect::FiducialMemory`.
 - `examples/peak_timing.rs`: `FIDUCIAL=extremum|centroid|adaptive`; `tools/mitdb_timing.py` prints the
   mean error too.
@@ -73,7 +101,7 @@ All notable changes to this crate. The format follows [Keep a Changelog](https:/
   109: +145 % → +71 %), but some noisy records got worse (108: +10 % → +25 %), so it is opt-in.
 - `tools/mitdb_timing.py` + `examples/peak_timing.rs`: reproducible timing benchmark of the live detector
   on MIT-BIH (F1 at ±50 and ±150 ms, median offset, beat-to-beat jitter of the fiducial, RMSSD error over
-  consecutive conducted beats). The live path adds a constant ~11–14 ms (causal filter delay), which
+  consecutive conducted beats). The live path adds a constant ~8–14 ms (causal filter delay), which
   cancels in RR intervals; jitter is what reaches HRV.
 
 ### Known limitation

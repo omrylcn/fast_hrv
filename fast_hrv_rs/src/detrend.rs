@@ -15,8 +15,14 @@
 
 use crate::error::HrvError;
 
-/// Detrended series `x − trend` (same length). `lambda > 0`; series with fewer than 3 values are
-/// returned with only their mean removed.
+/// Largest accepted `lambda`. In `f64` the system `I + λ²D₂ᵀD₂` loses the identity term as λ grows: a
+/// straight line plus ±5 ms alternation is recovered to ~0.02 ms at λ = 1e6 but only to 2–12 ms at
+/// 1e7, and from ~1e8 the pivots vanish. Practical values are 10–5000 (Kubios default 500).
+pub const MAX_LAMBDA: f64 = 1e6;
+
+/// Detrended series `x − trend` (same length). `0 < lambda ≤ MAX_LAMBDA`, otherwise
+/// `InvalidParameter("lambda")`; series with fewer than 3 values are returned with only their mean
+/// removed.
 pub fn smoothness_priors(x: &[f64], lambda: f64) -> Result<Vec<f64>, HrvError> {
     let trend = smoothness_priors_trend(x, lambda)?;
     Ok(x.iter().zip(&trend).map(|(a, b)| a - b).collect())
@@ -24,7 +30,7 @@ pub fn smoothness_priors(x: &[f64], lambda: f64) -> Result<Vec<f64>, HrvError> {
 
 /// The trend `z` of [`smoothness_priors`].
 pub fn smoothness_priors_trend(x: &[f64], lambda: f64) -> Result<Vec<f64>, HrvError> {
-    if !(lambda.is_finite() && lambda > 0.0) {
+    if !(lambda.is_finite() && lambda > 0.0 && lambda <= MAX_LAMBDA) {
         return Err(HrvError::InvalidParameter("lambda"));
     }
     if x.iter().any(|v| !v.is_finite()) {
@@ -77,6 +83,11 @@ pub fn smoothness_priors_trend(x: &[f64], lambda: f64) -> Result<Vec<f64>, HrvEr
         if i >= 2 {
             v -= lb[i] * lb[i] * dd[i - 2];
         }
+        // a pivot that is not clearly positive means 1 was lost against λ² (λ far too large for
+        // f64); the solution would be NaN or meaningless
+        if !(v.is_finite() && v > 0.0) {
+            return Err(HrvError::InvalidParameter("lambda"));
+        }
         dd[i] = v;
     }
     // solve L y = x, D w = y, Lᵀ z = w
@@ -104,6 +115,9 @@ pub fn smoothness_priors_trend(x: &[f64], lambda: f64) -> Result<Vec<f64>, HrvEr
             v -= lb[i + 2] * z[i + 2];
         }
         z[i] = v;
+    }
+    if z.iter().any(|v| !v.is_finite()) {
+        return Err(HrvError::InvalidParameter("lambda"));
     }
     Ok(z)
 }
@@ -154,5 +168,22 @@ mod tests {
         assert!((h - std::f64::consts::FRAC_1_SQRT_2).abs() < 1e-9, "{h}");
         assert!(smoothness_priors_cutoff_hz(10.0, 4.0) > smoothness_priors_cutoff_hz(500.0, 4.0));
         assert!(smoothness_priors(&[1.0, 2.0], 0.0).is_err());
+    }
+
+    #[test]
+    fn lambda_beyond_f64_precision_is_an_error() {
+        let x: Vec<f64> = (0..300).map(|i| 800.0 + (i % 7) as f64).collect();
+        assert!(
+            smoothness_priors(&x, MAX_LAMBDA)
+                .unwrap()
+                .iter()
+                .all(|v| v.is_finite())
+        );
+        for lam in [1.01 * MAX_LAMBDA, 1e8, 1e12] {
+            assert_eq!(
+                smoothness_priors(&x, lam),
+                Err(HrvError::InvalidParameter("lambda"))
+            );
+        }
     }
 }
