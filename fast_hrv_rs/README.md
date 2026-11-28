@@ -117,10 +117,21 @@ equivalence for any packet size.
 
 ## Python
 
-The `python` feature builds a PyO3 module (`maturin develop --release --features python`, then
-`import fast_hrv_rs`) with `process_ecg`, `ecg_clean`, `find_peaks`, `fix_peaks`, `compute_quality`,
-`hrv_metrics` and single-metric functions. It covers the classic pipeline; the streaming, exclusion,
-window-report and context APIs are Rust-only for now.
+The `python` feature builds a PyO3 module (`maturin develop --release`, then `import fast_hrv_rs`):
+
+```python
+import fast_hrv_rs as f
+
+f.process_ecg(ecg, 512)                        # clean, R peaks, Kubios correction, basic stats
+m = f.hrv(rr_ms)                               # every catalogue metric: {name: value}
+m, prov = f.hrv_with_preset(rr_ms, "kubios_like")   # or "task_force", "neurokit"
+w = f.window_report(rr_ms, corrected, 15.0)    # w["metrics"]["rmssd"] -> {"value", "verdict", "reasons"}
+f.metric_catalogue()["lf_hf"]                  # min / recommended / strict lengths, artifact limit
+f.smoothness_priors(rr_ms, 500.0)              # detrended series
+```
+
+Also `ecg_clean`, `find_peaks`, `fix_peaks`, `compute_quality`, `hrv_metrics` and single-metric functions.
+Streaming detection, the exclusion mode and the motion context are Rust-only for now.
 
 ## Features and toolchain
 

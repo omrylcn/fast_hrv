@@ -277,6 +277,144 @@ fn py_hrv_metrics(py: Python<'_>, rr: PyReadonlyArray1<f64>) -> PyResult<PyObjec
 }
 
 // =============================================================================
+// Full metric set, presets, per-window report, detrending
+// =============================================================================
+
+fn report_dict<'py>(
+    py: Python<'py>,
+    r: &crate::HrvReport,
+) -> PyResult<Bound<'py, pyo3::types::PyDict>> {
+    let d = pyo3::types::PyDict::new_bound(py);
+    for m in crate::METRICS {
+        d.set_item(m.name, r.value(m.name).unwrap_or(f64::NAN))?;
+    }
+    Ok(d)
+}
+
+fn value_error(e: crate::HrvError) -> PyErr {
+    pyo3::exceptions::PyValueError::new_err(e.to_string())
+}
+
+/// All metrics of the catalogue (`metric_names()`) from NN intervals in ms, as a dict
+/// `{name: value}`; values that cannot be computed are NaN.
+#[pyfunction]
+#[pyo3(name = "hrv")]
+fn py_hrv(py: Python<'_>, rr: PyReadonlyArray1<f64>) -> PyResult<PyObject> {
+    let rr = rr.as_array().to_vec();
+    Ok(report_dict(py, &crate::hrv(&rr))?.into())
+}
+
+/// Names of the metric catalogue, with `(min_s, recommended_s)` window lengths: a dict
+/// `{name: {"domain", "unit", "min_s", "recommended_s", "strict_min_s", "max_artifact_ratio"}}`.
+#[pyfunction]
+#[pyo3(name = "metric_catalogue")]
+fn py_metric_catalogue(py: Python<'_>) -> PyResult<PyObject> {
+    let out = pyo3::types::PyDict::new_bound(py);
+    for m in crate::METRICS {
+        let d = pyo3::types::PyDict::new_bound(py);
+        d.set_item("domain", m.domain)?;
+        d.set_item("unit", m.unit)?;
+        d.set_item("min_s", m.min_s)?;
+        d.set_item("recommended_s", m.recommended_s)?;
+        d.set_item("strict_min_s", m.strict_min_s())?;
+        d.set_item("max_artifact_ratio", m.max_artifact_ratio())?;
+        out.set_item(m.name, d)?;
+    }
+    Ok(out.into())
+}
+
+/// `hrv` with a named preset (`"task_force"`, `"kubios_like"`, `"neurokit"`); returns
+/// `(metrics, provenance)`, both dicts.
+#[pyfunction]
+#[pyo3(name = "hrv_with_preset")]
+fn py_hrv_with_preset(
+    py: Python<'_>,
+    rr: PyReadonlyArray1<f64>,
+    preset: &str,
+) -> PyResult<(PyObject, PyObject)> {
+    let preset = match preset {
+        "task_force" => crate::Preset::TaskForce,
+        "kubios_like" => crate::Preset::KubiosLike,
+        "neurokit" => crate::Preset::NeuroKit,
+        other => {
+            return Err(pyo3::exceptions::PyValueError::new_err(format!(
+                "unknown preset {other:?} (task_force, kubios_like, neurokit)"
+            )));
+        }
+    };
+    let rr = rr.as_array().to_vec();
+    let (r, p) = crate::hrv_with_preset(&rr, preset);
+    let prov = pyo3::types::PyDict::new_bound(py);
+    prov.set_item("library", p.library)?;
+    prov.set_item("version", p.version)?;
+    prov.set_item("preset", p.preset)?;
+    prov.set_item("detrend_lambda", p.detrend_lambda)?;
+    prov.set_item("frequency_method", p.frequency_method)?;
+    prov.set_item("n_intervals", p.n_intervals)?;
+    prov.set_item("duration_s", p.duration_s)?;
+    Ok((report_dict(py, &r)?.into(), prov.into()))
+}
+
+/// Per-window verdicts: which metrics of the window may be shown. `corrected` marks intervals that
+/// were corrected or excluded (same length as `rr`, or None); `respiration_bpm` is the breathing
+/// rate if known. Returns `{"duration_s", "n_beats", "n_corrected", "longest_corrected_run",
+/// "artifact_ratio", "metrics": {name: {"value", "verdict", "reasons"}}}` with verdict
+/// `"valid"`, `"warning"` or `"suppressed"`.
+#[pyfunction]
+#[pyo3(name = "window_report", signature = (rr, corrected=None, respiration_bpm=None))]
+fn py_window_report(
+    py: Python<'_>,
+    rr: PyReadonlyArray1<f64>,
+    corrected: Option<PyReadonlyArray1<bool>>,
+    respiration_bpm: Option<f64>,
+) -> PyResult<PyObject> {
+    let rr = rr.as_array().to_vec();
+    let flags: Vec<bool> = corrected.map(|c| c.as_array().to_vec()).unwrap_or_default();
+    if !flags.is_empty() && flags.len() != rr.len() {
+        return Err(pyo3::exceptions::PyValueError::new_err(
+            "corrected must have the same length as rr",
+        ));
+    }
+    let w = crate::window_report_rri(&rr, &flags, respiration_bpm);
+    let out = pyo3::types::PyDict::new_bound(py);
+    out.set_item("duration_s", w.context.duration_s)?;
+    out.set_item("n_beats", w.context.n_beats)?;
+    out.set_item("n_corrected", w.context.n_corrected)?;
+    out.set_item("longest_corrected_run", w.context.longest_corrected_run)?;
+    out.set_item("artifact_ratio", w.artifact_ratio)?;
+    let ms = pyo3::types::PyDict::new_bound(py);
+    for m in &w.metrics {
+        let d = pyo3::types::PyDict::new_bound(py);
+        d.set_item("value", m.value)?;
+        d.set_item(
+            "verdict",
+            match m.verdict {
+                crate::Verdict::Valid => "valid",
+                crate::Verdict::Warning => "warning",
+                crate::Verdict::Suppressed => "suppressed",
+            },
+        )?;
+        d.set_item("reasons", m.reasons.clone())?;
+        ms.set_item(m.name, d)?;
+    }
+    out.set_item("metrics", ms)?;
+    Ok(out.into())
+}
+
+/// Smoothness-priors detrending (Tarvainen 2002): returns `x − trend`. `lam` in (0, 1e6].
+#[pyfunction]
+#[pyo3(name = "smoothness_priors")]
+fn py_smoothness_priors<'py>(
+    py: Python<'py>,
+    x: PyReadonlyArray1<f64>,
+    lam: f64,
+) -> PyResult<Bound<'py, PyArray1<f64>>> {
+    let x = x.as_array().to_vec();
+    let d = crate::smoothness_priors(&x, lam).map_err(value_error)?;
+    Ok(d.to_pyarray_bound(py))
+}
+
+// =============================================================================
 // Module Definition
 // =============================================================================
 
@@ -308,6 +446,13 @@ fn fast_hrv_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(py_poincare_sd2, m)?)?;
     m.add_function(wrap_pyfunction!(py_poincare_csi, m)?)?;
     m.add_function(wrap_pyfunction!(py_hrv_metrics, m)?)?;
+
+    // Full metric set, presets, window report, detrending
+    m.add_function(wrap_pyfunction!(py_hrv, m)?)?;
+    m.add_function(wrap_pyfunction!(py_metric_catalogue, m)?)?;
+    m.add_function(wrap_pyfunction!(py_hrv_with_preset, m)?)?;
+    m.add_function(wrap_pyfunction!(py_window_report, m)?)?;
+    m.add_function(wrap_pyfunction!(py_smoothness_priors, m)?)?;
 
     Ok(())
 }
