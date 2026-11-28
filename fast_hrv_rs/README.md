@@ -6,11 +6,11 @@ same.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/omrylcn/fast_hrv/main/fast_hrv_rs/docs/img/speed-dark.svg">
-  <img alt="Full pipeline time, NeuroKit2 vs fast-hrv: 1 min ECG 32.6 ms vs 0.82 ms (40× faster), 5 min 406 ms vs 6.1 ms (66×), 30 min 12.8 s vs 95 ms (135×), 60 min 50.9 s vs 356 ms (143×)" src="https://raw.githubusercontent.com/omrylcn/fast_hrv/main/fast_hrv_rs/docs/img/speed-light.svg" width="720">
+  <img alt="Full pipeline time, NeuroKit2 vs fast-hrv 0.10.0: 1 min ECG 34.2 ms vs 0.82 ms (42× faster), 5 min 433 ms vs 6.0 ms (72×), 30 min 15.3 s vs 105 ms (146×), 60 min 54.8 s vs 300 ms (182×)" src="https://raw.githubusercontent.com/omrylcn/fast_hrv/main/fast_hrv_rs/docs/img/speed-light.svg" width="720">
 </picture>
 
 <sub>Cleaning, R peaks, Kubios correction and all HRV metrics on a 512 Hz synthetic ECG, one thread,
-NeuroKit2 0.3.0 vs fast-hrv 0.9.1, Intel i7-9700K. R peaks within 2 samples, RMSSD/SDNN/SampEn equal to &lt; 1e-14.
+NeuroKit2 0.3.0 vs fast-hrv 0.10.0, Intel i7-9700K. R peaks within 2 samples, RMSSD/SDNN/SampEn equal to &lt; 1e-14.
 Reproduce with `tools/neurokit_benchmark.py`.</sub>
 
 ## What it does

@@ -14,6 +14,8 @@ Also in this release:
 - Python: the distribution is named `fast-hrv` (import name `fast_hrv_rs` unchanged). Type stubs
   (`fast_hrv_rs.pyi`, `py.typed`) cover every function and `LiveEcg`, checked with `mypy.stubtest`.
   Package metadata: licence `MIT OR Apache-2.0` (was "MIT"), project URLs.
+- Speed figure re-measured with 0.10.0: full pipeline 42× (1 min) to 182× (60 min) faster than NeuroKit2
+  0.3.0, same R peaks, RMSSD / SDNN / SampEn equal to < 1e-14 (`docs/img/data/neurokit_benchmark.json`).
 - Docs: the crate-level documentation (docs.rs landing page) is rewritten for the current API. All
   remaining non-English doc comments are translated. The README uses absolute links so it renders on
   crates.io and PyPI.
