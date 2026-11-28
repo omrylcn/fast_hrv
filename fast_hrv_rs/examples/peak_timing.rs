@@ -74,11 +74,40 @@ fn main() {
             .collect::<Vec<_>>()
             .join(",")
     };
+    // CLASSIFY=1: exclusion-mode classes of the live beats (output positions + class letter)
+    let classes = if std::env::var("CLASSIFY").is_ok() {
+        let out = fast_hrv::classify_beats(&live, fs, &fast_hrv::ExclusionParams::default(), None)
+            .unwrap();
+        let letters: Vec<String> = out
+            .beats
+            .iter()
+            .map(|b| {
+                format!(
+                    "\"{}\"",
+                    match b.class {
+                        fast_hrv::BeatClass::Normal => "N",
+                        fast_hrv::BeatClass::Ectopic => "E",
+                        fast_hrv::BeatClass::Suspect => "S",
+                        fast_hrv::BeatClass::Inserted => "I",
+                        _ => "O",
+                    }
+                )
+            })
+            .collect();
+        format!(
+            ",\"class_positions\":[{}],\"classes\":[{}]",
+            j(&out.positions),
+            letters.join(",")
+        )
+    } else {
+        String::new()
+    };
     println!(
-        "{{\"offline\":[{}],\"offline_on_causal\":[{}],\"live\":[{}],\"live_secondary\":[{}]}}",
+        "{{\"offline\":[{}],\"offline_on_causal\":[{}],\"live\":[{}],\"live_secondary\":[{}]{}}}",
         ji(&offline),
         ji(&offline_on_causal),
         j(&live),
-        j(&sec)
+        j(&sec),
+        classes
     );
 }
