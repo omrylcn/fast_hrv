@@ -158,3 +158,20 @@ resting heart rate studies (Alavi et al. 2022).
 multiple-short-epoch approach of Quigley et al. 2024 (three 10 s RMSSD values already agree with 5 min at
 r = 0.94, Munoz et al. 2015). Windows below `min_coverage` or with a missing value are skipped; fewer than
 `min_windows` left gives NaN. Pass only windows that passed the quality checks.
+
+## Heart-rate dependence
+
+HRV depends on the mean heart rate partly for mathematical reasons, so comparisons across different rates
+should show an uncorrected and a corrected value side by side (de Geus et al. 2019).
+`hr_normalised(value, mean_nn_ms, k)` divides by `(MeanNN in s)^k`; the exponent is metric- and
+population-specific (Gąsior et al. 2016), so it is a required argument. CVNN and CVSD are the k = 1 form.
+`ln_rmssd_to_mean_nn` gives Plews' lnRMSSD : RR ratio, used to spot parasympathetic saturation at low
+heart rates, and `duration_weighted_mean_nn` the time-weighted mean RR (`Σ RR² / Σ RR`).
+
+## Correction vs exclusion: concordance
+
+`concordance(positions, fs, &ExclusionParams)` runs the Kubios correction and the exclusion mode on the same
+beats and returns, for MeanNN, SDNN, RMSSD, SDSD, pNN50 and MeanHR, both values and their relative
+difference (`max_rel_diff` over all six). On clean beats they agree within a fraction of a percent; around
+ectopic beats they part, and the window's value then depends on a processing choice, not on the heart. The
+2024 SPR guideline asks for this sensitivity to be reported (Quigley et al. 2024).

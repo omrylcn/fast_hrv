@@ -2,6 +2,33 @@
 
 All notable changes to this crate. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [0.9.17] - unreleased
+
+- Python binding: `exclusion(positions, fs, alpha=None, physiological_rr_s=None)`, `concordance(positions,
+  fs)`, `robust_z`, `rolling(days, values, window_days, min_periods, stat)`, `swc(reference, "sd"|"percent",
+  k)`, `ewma`, `cusum`, `motion_context(xyz, reference=None)`. All are covered by the wheel smoke test.
+- `tools/mitdb_timing.py --gate-bsqi T`: leaves out beats in 10 s windows whose bSQI (live primary vs
+  secondary) is below `T` and reports the share of windows dropped. On 18 records, 0.8 gives median / mean
+  |RMSSD error| 0.32 % / 1.09 % (no gate: 0.34 % / 1.56 %), but drops up to 44 % of the windows on records
+  that were already accurate (231). A fixed bSQI gate is therefore not a library default; the threshold
+  belongs to the application.
+
+## [0.9.16] - unreleased
+
+- Python binding: PyO3 and rust-numpy 0.22 → 0.30, needed for current Python. Wheels built and smoke-tested
+  locally on CPython 3.12, 3.13 and 3.14. CI builds and tests the wheel on 3.10, 3.12 and 3.14.
+  `requires-python` is now ≥ 3.10; 3.9 reached end of life in October 2025 and current CI runners no
+  longer provide it. `cargo clippy --all-features` is clean again (0.22's macros produced
+  E0133 warnings). The Python API is unchanged.
+
+## [0.9.15] - unreleased
+
+- `concordance(positions, fs, &ExclusionParams)`: Kubios correction vs the exclusion mode on the same beats.
+  Gives both values and the relative difference for MeanNN, SDNN, RMSSD, SDSD, pNN50 and MeanHR, plus
+  `max_rel_diff` and the counts of changed / removed beats and excluded intervals.
+- Heart-rate dependence helpers: `hr_normalised(value, mean_nn_ms, k)` (Gąsior 2016; `k` required),
+  `ln_rmssd_to_mean_nn` (Plews' saturation ratio), `duration_weighted_mean_nn`.
+
 ## [0.9.14] - unreleased
 
 - **Default change:** `RefineConfig::rescue_ratio` (default `Some(0.2)`, `RESCUE_RATIO`). A refined peak below
