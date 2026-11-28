@@ -2,6 +2,15 @@
 
 All notable changes to this crate. The format follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [Unreleased]
+
+- Release tooling: `.github/workflows/release.yml` builds wheels for Linux x86_64/aarch64, macOS
+  arm64/x86_64 and Windows x64 (CPython 3.10–3.14) and the sdist. On a `fast-hrv-v<version>` tag it
+  publishes to PyPI (trusted publishing) and crates.io through the approval-gated `release` environment.
+  Checklist in `docs/releasing.md`. Crate metadata updated (description, docs.rs). README images use
+  absolute URLs so they render on crates.io. `cargo publish --dry-run` passes (125 files, 1.0 MiB
+  compressed).
+
 ## [0.9.17] - unreleased
 
 - Python binding: `exclusion(positions, fs, alpha=None, physiological_rr_s=None)`, `concordance(positions,

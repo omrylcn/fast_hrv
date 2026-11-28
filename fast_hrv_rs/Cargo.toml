@@ -3,12 +3,17 @@ name = "fast-hrv"
 version = "0.9.17"
 edition = "2024"
 rust-version = "1.85"
-description = "Fast, dependency-light heart rate variability (HRV) analysis from ECG: R-peaks, artifact correction or exclusion, signal quality, 54 time/frequency (Welch or Lomb–Scargle)/nonlinear/asymmetry/fragmentation metrics, ECG-derived breathing rate"
+description = "Heart rate variability (HRV) from ECG: cleaning, R peaks, artifact correction or exclusion, signal quality, NeuroKit2-equivalent metrics, live streaming identical to batch, per-window validity verdicts"
 license = "MIT OR Apache-2.0"
 repository = "https://github.com/omrylcn/fast_hrv"
+documentation = "https://docs.rs/fast-hrv"
 readme = "README.md"
 keywords = ["hrv", "ecg", "heart-rate", "biosignal", "dsp"]
 categories = ["science", "algorithms", "mathematics"]
+
+[package.metadata.docs.rs]
+# the Python binding needs a Python toolchain; document the Rust API with serde
+features = ["serde"]
 
 [lib]
 name = "fast_hrv"
