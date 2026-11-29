@@ -108,7 +108,7 @@ maturin build --release --out dist && pip install dist/*.whl
 - [x] Streaming mode, bit-identical to batch
 - [x] Per-window verdicts, presets with provenance, breathing and motion context
 - [ ] Validation against a reference device
-- [ ] Published packages (crates.io, PyPI) and pre-built wheels
+- [x] Published packages: [crates.io](https://crates.io/crates/fast-hrv) and [PyPI](https://pypi.org/project/fast-hrv/) (0.10.0), wheels for Linux, macOS and Windows
 
 ## References
 
